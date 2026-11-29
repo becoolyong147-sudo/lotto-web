@@ -11346,7 +11346,7 @@ var BET={
 // ===== 📒 下注记录:存真实买的号,开奖后自动对账(只算头二三+特别奖) =====
 var BL_KEY='bet_log_v1', BL_SET='bet_log_set_v1';
 function blGet(){ try{ return JSON.parse(localStorage.getItem(BL_KEY)||'[]'); }catch(e){ return []; } }
-function blPut(a){ try{ localStorage.setItem(BL_KEY,JSON.stringify(a)); return true; }catch(e){ alert('存不进去:'+e.message); return false; } }
+function blPut(a){ try{ localStorage.setItem(BL_KEY,JSON.stringify(a)); try{ gistPersonalAutoPush(); }catch(e){} return true; }catch(e){ alert('存不进去:'+e.message); return false; } }
 function blMsg(t,c){ var m=document.getElementById('bl-msg'); if(m){ m.style.color=c||'#16a34a'; m.textContent=t; setTimeout(function(){ m.textContent=''; },3000); } }
 function blV(id,d){ var e=document.getElementById(id); var v=e?parseFloat(e.value):NaN; return isNaN(v)?d:v; }
 function blSettings(){ return {reb:blV('bl-reb',20),wk:blV('bl-wk',3000),wkb:blV('bl-wkb',6)}; }
@@ -11449,7 +11449,7 @@ function payAllDraws(mk){
 }
 // ---- 对账:存号码(只存在这台设备的浏览器里) ----
 function payLists(){ try{ return JSON.parse(localStorage.getItem('pay_lists')||'{}'); }catch(e){ return {}; } }
-function paySetLists(o){ try{ localStorage.setItem('pay_lists',JSON.stringify(o)); }catch(e){} }
+function paySetLists(o){ try{ localStorage.setItem('pay_lists',JSON.stringify(o)); try{ gistPersonalAutoPush(); }catch(e){} }catch(e){} }
 function payRefreshSaved(sel){
   var el=document.getElementById('pay-saved'); if(!el) return; var L=payLists(), ks=Object.keys(L);
   el.innerHTML='<option value="">📂 载入已存的号码…('+ks.length+' 组)</option>'+ks.map(function(k){ var n=(L[k].match(/\d{4}/g)||[]).length; return '<option value="'+k.replace(/"/g,'&quot;')+'"'+(sel===k?' selected':'')+'>'+k+'('+n+'个)</option>'; }).join('');
@@ -12985,13 +12985,40 @@ function initGistPanel(){
   updateGistStatusBar();
 }
 
-async function gistPush(){
+// 👤 个人资料也一起同步:下注记录、对账存的号码组、下注设定。合并 = 两边都留(同一笔只留一份),不会互相盖掉
+var GIST_PERSONAL_KEYS=['bet_log_v1','pay_lists','bet_log_set_v1','bet_amt_v1'];
+function gistPersonalGet(){ var o={}; GIST_PERSONAL_KEYS.forEach(function(k){ try{ var v=localStorage.getItem(k); if(v!=null) o[k]=JSON.parse(v); }catch(e){} }); return o; }
+function gistPersonalMerge(cloud){
+  if(!cloud||typeof cloud!=='object') return 0; var n=0;
+  // 下注记录:按「市场+日期+号码+下注+备注」认同一笔
+  if(Array.isArray(cloud.bet_log_v1)){ var L=[]; try{ L=JSON.parse(localStorage.getItem('bet_log_v1')||'[]'); }catch(e){}
+    var key=function(x){ return JSON.stringify([x.mk,x.date,x.nums,x.bets,x.note]); }, seen={}; L.forEach(function(x){ seen[key(x)]=1; });
+    cloud.bet_log_v1.forEach(function(x){ if(x&&!seen[key(x)]){ L.push(x); seen[key(x)]=1; n++; } });
+    L.sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); });
+    try{ localStorage.setItem('bet_log_v1',JSON.stringify(L)); }catch(e){} }
+  // 对账存的号码组:按名字,本机没有的才加进来
+  if(cloud.pay_lists&&typeof cloud.pay_lists==='object'){ var P={}; try{ P=JSON.parse(localStorage.getItem('pay_lists')||'{}'); }catch(e){}
+    Object.keys(cloud.pay_lists).forEach(function(k){ if(!(k in P)){ P[k]=cloud.pay_lists[k]; n++; } }); try{ localStorage.setItem('pay_lists',JSON.stringify(P)); }catch(e){} }
+  // 设定:本机还没设过才用云端的
+  ['bet_log_set_v1','bet_amt_v1'].forEach(function(k){ if(cloud[k]!=null&&localStorage.getItem(k)==null){ try{ localStorage.setItem(k,JSON.stringify(cloud[k])); }catch(e){} } });
+  return n; }
+async function gistReadCloud(cfg){
+  const res = await fetch(`https://api.github.com/gists/${cfg.id}`, { headers: { 'Authorization': `token ${cfg.token}` } });
+  if(!res.ok){ const e=await res.json(); throw new Error(e.message||res.status); }
+  const f=(await res.json()).files?.[GIST_FILE_NAME]; if(!f) return null;
+  return JSON.parse(f.truncated ? await (await fetch(f.raw_url)).text() : f.content); }
+var __gistPersonalTimer=null;
+// 下注记录/号码组一改动,开着「自动上传」就 3 秒后上传(先合并云端,再上传)
+function gistPersonalAutoPush(){ var cfg=getGistCfg(); if(!cfg.id||!cfg.token||String(cfg.autopush)!=='1') return; clearTimeout(__gistPersonalTimer); __gistPersonalTimer=setTimeout(function(){ gistPush(true); },3000); }
+
+async function gistPush(quiet){
   saveGistSettings();
   const cfg = getGistCfg();
   if(!cfg.id||!cfg.token){ setGistStatus('❌ 请先填写 Gist ID 和 Token。','error'); return; }
   setGistStatus('⏳ 正在上传…','warn');
   try{
-    const payload = { newResults: getNewResults(), updatedAt: new Date().toISOString() };
+    try{ const cloud0=await gistReadCloud(cfg); if(cloud0&&cloud0.personal) gistPersonalMerge(cloud0.personal); }catch(e){}   // 先把云端的个人资料合进来,免得盖掉别的设备的
+    const payload = { newResults: getNewResults(), personal: gistPersonalGet(), updatedAt: new Date().toISOString() };
     const body = { files: { [GIST_FILE_NAME]: { content: JSON.stringify(payload, null, 2) } } };
     const res = await fetch(`https://api.github.com/gists/${cfg.id}`, {
       method: 'PATCH',
@@ -13000,7 +13027,7 @@ async function gistPush(){
     });
     if(!res.ok){ const e=await res.json(); throw new Error(e.message||res.status); }
     const total = Object.values(getNewResults()).reduce((a,v)=>a+v.length,0);
-    setGistStatus(`✅ 上传完成 — 共 ${total} 条新增成绩已存入云端。`, 'success');
+    if(!quiet) setGistStatus(`✅ 上传完成 — 共 ${total} 条新增成绩 + 下注记录 ${(gistPersonalGet().bet_log_v1||[]).length} 笔已存入云端。`, 'success');
   }catch(err){ setGistStatus('❌ 上传失败：'+err.message, 'error'); }
 }
 
@@ -13038,7 +13065,8 @@ async function gistPull(){
     }
     saveNewResults._reason = '云端下载';
     saveNewResults(local);
-    setGistStatus(`✅ 下载完成 — 合并 ${added} 条新成绩。页面即将刷新…`, 'success');
+    const addP = gistPersonalMerge(parsed.personal);
+    setGistStatus(`✅ 下载完成 — 合并 ${added} 条新成绩、${addP} 笔下注记录/号码组。页面即将刷新…`, 'success');
     setTimeout(()=>location.reload(), 1200);
   }catch(err){ setGistStatus('❌ 下载失败：'+err.message, 'error'); }
 }
@@ -13074,6 +13102,7 @@ async function gistAutoPullOnOpen(){
       }
       local[market].sort((a,b)=>b.date.localeCompare(a.date));
     }
+    try{ gistPersonalMerge(parsed.personal); }catch(e){}   // 下注记录/号码组也合进来
     if(added > 0){ saveNewResults._reason='自动云端同步'; saveNewResults(local); location.reload(); }
   }catch(e){ console.warn('Gist auto pull failed', e); }
 }
