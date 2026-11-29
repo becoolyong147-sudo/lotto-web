@@ -22848,7 +22848,7 @@ function zoRootDigitComboBacktest(){
       function grid(L,id){ if(!L.length) return '<div style="color:#94a3b8;font-size:12px">(没有)</div>'; var out='';
         for(var g=0;g<L.length;g+=70){ var part=L.slice(g,g+70), j=JSON.stringify(part).replace(/"/g,'&quot;');
           var cp=function(lbl,how){ return '<button class="btn" style="padding:2px 8px;font-size:11px;margin:2px 4px 2px 0" onclick="var a='+j+';navigator.clipboard&&navigator.clipboard.writeText('+how+').then(()=>{this.textContent=\'✅ 已复制\'})">'+lbl+'</button>'; };
-          out+='<div style="margin-top:6px">'+(L.length>70?'<b>第 '+(g/70+1)+' 组</b>('+part.length+' 个) ':'')+cp('📋 一行一个',"a.join('\n')")+cp('📋 逗号',"a.join(',')")+cp('📋 加**',"a.map(x=>x+'**').join('\n')")+'</div>'
+          out+='<div style="margin-top:6px">'+(L.length>70?'<b>第 '+(g/70+1)+' 组</b>('+part.length+' 个) ':'')+cp('📋 一行一个',"a.join(String.fromCharCode(10))")+cp('📋 逗号',"a.join(',')")+cp('📋 加**',"a.map(x=>x+'**').join(String.fromCharCode(10))")+'</div>'
             +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:3px">'+part.map(function(n){ return '<span style="font-family:monospace;font-size:14px;text-align:center;background:#f1f5f9;border-radius:4px;padding:2px 0">'+n+'</span>'; }).join('')+'</div>'; }
         return out; }
       h+='<div style="margin-top:8px;border:2px solid #0f766e;background:#f0fdfa;border-radius:8px;padding:8px 10px">';
