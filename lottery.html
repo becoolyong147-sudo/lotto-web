@@ -22874,24 +22874,35 @@ function zoRootDigitComboBacktest(){
       if(mode!=='mix') h+='<details><summary style="cursor:pointer;font-weight:800;color:#0f766e">✅ 前、中、后三段都对上的 4D:'+R.tri.length+' 个(最少,最准的拼法)</summary><div style="font-size:12px;color:#64748b">例:前2D 是 12、后2D 是 34 → 1234,中间的 23 也要在中2D 推荐里</div>'+grid(R.tri)+'</details>';
       h+='<details'+(mode==='mix'?' open':'')+'><summary style="cursor:pointer;font-weight:800;color:#0f766e;margin-top:6px">🔗 前2D × 后2D 全部拼起来:'+R.all.length+' 个</summary>'+grid(R.all)+'</details>';
       // 倒回去看:最近 15 期,如果当时照这样拼,下一期头二三有没有在里面
-      var mineHit=0, mineN=0, d3Hit=0;
-      var rec=det.slice(-15).reverse().map(function(x){ var kx=pIdx[x.date]; DAY0=x.date; var r2=build(x.rec.f,x.rec.m||[],x.rec.b,kx>0?okSet(per[kx-1].top3):null), sT={}, sA={}; r2.tri.forEach(function(n){sT[n]=1;}); r2.all.forEach(function(n){sA[n]=1;});
+      var mineHit=0, mineN=0, d3Hit=0, keyHit=0, exp20=0, exp3=0, NB=+(window.__z4N||15), ONLY=!!window.__z4Only;
+      window.__z4Body=[];   // 点开才画号码(300 期也不卡)
+      var rec=det.slice(-NB).reverse().map(function(x,ix){ var kx=pIdx[x.date]; DAY0=x.date; var r2=build(x.rec.f,x.rec.m||[],x.rec.b,kx>0?okSet(per[kx-1].top3):null), sT={}, sA={}; r2.tri.forEach(function(n){sT[n]=1;}); r2.all.forEach(function(n){sA[n]=1;});
         var k=pIdx[x.date], rc={}; per.slice(Math.max(0,k-30),k).forEach(function(pp){ pp.top3.forEach(function(n){ rc[n]=1; }); });
         var fs={f:{},m:{},b:{}}; ['f','m','b'].forEach(function(q){ ((x.fit||{})[q]||[]).forEach(function(v){ fs[q][v]=1; }); });
         var my={}, myArr=pick(mode==='mix'?r2.all:r2.tri, function(w,v){ return !!fs['fmb'[w]][v]; }, rc); myArr.forEach(function(o){ my[o.n]=1; });
         var gotMine=x.top3.filter(function(n){ return my[n]; }); mineN++; if(gotMine.length) mineHit++;
         var f3={}, b3={}; myArr.forEach(function(o){ f3[o.n.slice(0,3)]=1; b3[o.n.slice(1)]=1; }), got3=[];
         x.top3.forEach(function(n,i){ if(f3[n.slice(0,3)]) got3.push('头二三'.charAt(i)+' 前3 '+n.slice(0,3)); if(b3[n.slice(1)]) got3.push('头二三'.charAt(i)+' 后3 '+n.slice(1)); }); if(got3.length) d3Hit++;
+        // 随便买同样多个号码 / 同样多个 3D,平均会中的机会
+        exp20+=1-Math.pow(1-myArr.length/10000,3); exp3+=1-Math.pow(1-Object.keys(f3).length/1000,3)*Math.pow(1-Object.keys(b3).length/1000,3);
         var key=mode==='mix'?sA:sT, sz=mode==='mix'?r2.all.length:r2.tri.length;
         // 点开:看当时拼出的号码 + 推荐的 20 个,开中的标绿
         var hl=function(L){ var g=grid(L); x.top3.forEach(function(n){ g=g.split('>'+n+'</span>').join(' style="background:#16a34a;color:#fff">'+n+'</span>').replace('padding:2px 0" style="background:#16a34a;color:#fff">','padding:2px 0;background:#16a34a;color:#fff">'); }); return g; };
-        var body='<div style="padding:4px 0 8px 44px"><div style="font-weight:700;color:#b45309;font-size:12px">⭐ 当时推荐的 '+myArr.length+' 个</div>'+hl(myArr.map(function(o){ return o.n; }))
-          +'<div style="font-weight:700;color:#0f766e;font-size:12px;margin-top:6px">当时'+(mode==='mix'?'前后拼起来':'三段都对上')+'的 '+sz+' 个</div>'+hl(mode==='mix'?r2.all:r2.tri)+'</div>';
-        return '<details style="border-top:1px solid #ccfbf1"><summary style="cursor:pointer;list-style:none;font-size:13px;padding:2px 0">▸ <span style="display:inline-block;width:44px;color:#64748b">'+String(x.date).slice(5)+'</span>'
+        var anyHit=x.top3.some(function(n){return key[n]||sA[n];})||gotMine.length||got3.length; if(x.top3.some(function(n){return key[n];})) keyHit++;
+        if(ONLY&&!anyHit) return '';
+        window.__z4Body[ix]=function(){ return '<div style="padding:4px 0 8px 44px"><div style="font-weight:700;color:#b45309;font-size:12px">⭐ 当时推荐的 '+myArr.length+' 个</div>'+hl(myArr.map(function(o){ return o.n; }))
+          +'<div style="font-weight:700;color:#0f766e;font-size:12px;margin-top:6px">当时'+(mode==='mix'?'前后拼起来':'三段都对上')+'的 '+sz+' 个</div>'+hl(mode==='mix'?r2.all:r2.tri)+'</div>'; };
+        return '<details ontoggle="if(this.open&&!this.dataset.done){ this.dataset.done=1; this.insertAdjacentHTML(\'beforeend\',window.__z4Body['+ix+']()); }" style="border-top:1px solid #ccfbf1"><summary style="cursor:pointer;list-style:none;font-size:13px;padding:2px 0">▸ <span style="display:inline-block;width:44px;color:#64748b">'+String(x.date).slice(5)+'</span>'
           +x.top3.map(function(n){ return key[n]?'<b style="background:#16a34a;color:#fff;border-radius:3px;padding:0 4px;font-family:monospace">'+n+'</b>':(sA[n]?'<b style="background:#bbf7d0;border-radius:3px;padding:0 4px;font-family:monospace">'+n+'</b>':'<span style="font-family:monospace;padding:0 4px">'+n+'</span>'); }).join(' ')
           +' <span style="color:#64748b;font-size:11px">当时拼出 '+sz+' 个</span> '+(x.top3.some(function(n){return key[n];})?'✅':'❌')
-          +' · <span style="font-size:12px">推荐20个:'+(gotMine.length?'<b style="background:#f59e0b;color:#fff;border-radius:3px;padding:0 4px">⭐ 中 '+gotMine.join(' ')+'</b>':'<span style="color:#94a3b8">没中</span>')+'</span> · <span style="font-size:12px">3D:'+(got3.length?'<b style="background:#7c3aed;color:#fff;border-radius:3px;padding:0 4px">中 '+got3.join('、')+'</b>':'<span style="color:#94a3b8">没中</span>')+'</span></summary>'+body+'</details>'; }).join('');
-      h+='<details><summary style="cursor:pointer;font-weight:800;color:#0f766e;margin-top:6px">📜 最近 15 期:当时照这样拼,开出来的有没有在里面</summary><div style="font-size:12px;color:#64748b;margin:3px 0">点任何一期,可以看当时推测的号码。深绿 = '+(mode==='mix'?'前后拼起来':'三段都对上')+'的号码里有它;浅绿 = 只在「全部拼起来」里;橙色 = 当时的「推荐 20 个」中了</div>'+rec+'<div style="font-size:13px;margin-top:4px;font-weight:700">推荐 20 个:15 期里中了 '+mineHit+' 期 · 推荐的 3D(前/后):中了 '+d3Hit+' 期</div></details>';
+          +' · <span style="font-size:12px">推荐20个:'+(gotMine.length?'<b style="background:#f59e0b;color:#fff;border-radius:3px;padding:0 4px">⭐ 中 '+gotMine.join(' ')+'</b>':'<span style="color:#94a3b8">没中</span>')+'</span> · <span style="font-size:12px">3D:'+(got3.length?'<b style="background:#7c3aed;color:#fff;border-radius:3px;padding:0 4px">中 '+got3.join('、')+'</b>':'<span style="color:#94a3b8">没中</span>')+'</span></summary></details>'; }).join('');
+      var opt='<div style="margin:6px 0;font-size:13px">看几期:'+[15,50,100,300].map(function(k){ return '<button class="btn" style="padding:2px 10px;font-size:12px;margin:0 3px;'+(k===NB?'background:#0f766e;color:#fff':'')+'" onclick="window.__z4N='+k+';window.__z4Open=1;zoRootDigitComboBacktest()">'+k+' 期</button>'; }).join('')
+        +' <label style="margin-left:6px;cursor:pointer"><input type="checkbox" '+(ONLY?'checked ':'')+'onchange="window.__z4Only=this.checked;window.__z4Open=1;zoRootDigitComboBacktest()"> 只看有中的期</label></div>';
+      var sum='<div style="background:#fff;border:1px solid #99f6e4;border-radius:8px;padding:8px;font-size:13px;line-height:1.8"><b>这 '+mineN+' 期合计</b>(每期只用那一期以前的资料):<br>'
+        +'⭐ 推荐 20 个:中了 <b>'+mineHit+'</b> 期 <span style="color:#64748b">(随便买 20 个约 '+exp20.toFixed(1)+' 期)</span><br>'
+        +'🎯 推荐的 3D(前/后):中了 <b>'+d3Hit+'</b> 期 <span style="color:#64748b">(随便买同样多个 3D 约 '+exp3.toFixed(1)+' 期)</span><br>'
+        +'✅ '+(mode==='mix'?'前后拼起来':'三段都对上')+'的号码:中了 <b>'+keyHit+'</b> 期</div>';
+      h+='<details'+(window.__z4Open?' open':'')+'><summary style="cursor:pointer;font-weight:800;color:#0f766e;margin-top:6px">📜 最近 '+NB+' 期:当时照这样拼,开出来的有没有在里面</summary>'+opt+sum+'<div style="font-size:12px;color:#64748b;margin:3px 0">点任何一期,可以看当时推测的号码。深绿 = '+(mode==='mix'?'前后拼起来':'三段都对上')+'的号码里有它;浅绿 = 只在「全部拼起来」里;橙色 = 当时的「推荐 20 个」中了</div>'+(rec||'<div style="color:#94a3b8;font-size:13px">这几期都没中</div>')+'</details>';
       h+='</div>';
     })();
     // 📋 缺根 → 2D组合（同调字组排一起，如 29·92）；两位都在缺席1D里的高亮（数根+1D双缺=打法目标）
