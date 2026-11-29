@@ -22845,6 +22845,10 @@ function zoRootDigitComboBacktest(){
           return {n:n,sc:sc,why:why}; }).sort(function(a,b){ return b.sc-a.sc||a.n.localeCompare(b.n); }).slice(0,20); }
       var RECENT={}; per.slice(-30).forEach(function(pp){ pp.top3.forEach(function(n){ RECENT[n]=1; }); });
       var MINE=pick(mode==='mix'?R.all:R.tri, star, RECENT);
+      var D3OK=function(t){ return t.indexOf('4')>=0&&new Set(t).size===3&&t.indexOf('1')<0; };
+      // 从拼出来的号码里拆 3D,只留 9龙 偏爱的样子;同一个 3D 在越多号码里出现排越前,前后各最多 30 个
+      function dragon3D(pool){ var f={}, b={}; pool.forEach(function(n){ var x=n.slice(0,3), y=n.slice(1); if(D3OK(x)) f[x]=(f[x]||0)+1; if(D3OK(y)) b[y]=(b[y]||0)+1; });
+        var top=function(o){ return Object.keys(o).sort(function(p,q){ return o[q]-o[p]||p.localeCompare(q); }).slice(0,30); }; return {f:top(f), b:top(b)}; }
       function grid(L,id){ if(!L.length) return '<div style="color:#94a3b8;font-size:12px">(没有)</div>'; var out='';
         for(var g=0;g<L.length;g+=70){ var part=L.slice(g,g+70), j=JSON.stringify(part).replace(/"/g,'&quot;');
           var cp=function(lbl,how){ return '<button class="btn" style="padding:2px 8px;font-size:11px;margin:2px 4px 2px 0" onclick="var a='+j+';navigator.clipboard&&navigator.clipboard.writeText('+how+').then(()=>{this.textContent=\'✅ 已复制\'})">'+lbl+'</button>'; };
@@ -22871,10 +22875,15 @@ function zoRootDigitComboBacktest(){
               +'<div style="font-weight:700;font-size:12px;margin-top:4px">前3D '+F3.length+' 个</div>'+grid(F3)
               +'<div style="font-weight:700;font-size:12px;margin-top:4px">后3D '+B3.length+' 个</div>'+grid(B3); })()
         +'<div style="font-size:13px;margin-top:6px;line-height:1.7">'+MINE.map(function(x){ return '<b style="font-family:monospace">'+x.n+'</b> <span style="color:#64748b">'+(x.why.join('、')||'没有特别条件,按号码顺序补上')+'</span>'; }).join('<br>')+'</div></div>';
+      if(mk==='9龙'){ var DG=dragon3D(mode==='mix'?R.all:R.tri);
+        h+='<div style="margin:6px 0;padding:8px;background:#faf5ff;border:2px solid #7c3aed;border-radius:8px"><div style="font-weight:800;color:#6d28d9;font-size:14px">🐉 9龙 3D 加强</div>'
+          +'<div style="font-size:12px;color:#64748b;line-height:1.6">9龙 的 3D 常年偏爱:<b>有 4、三个数字都不同、没有 1</b>(以前和最近两段时间都多开约 2 成)。从上面拼出来的号码拆出 3D,只留这种,前后各最多 30 个(越多号码有它排越前)。</div>'
+          +'<div style="font-weight:700;font-size:12px;margin-top:4px">前3D '+DG.f.length+' 个</div>'+grid(DG.f)+'<div style="font-weight:700;font-size:12px;margin-top:4px">后3D '+DG.b.length+' 个</div>'+grid(DG.b)
+          +'<div id="d3x-bt" style="font-size:13px;margin-top:6px"></div></div>'; }
       if(mode!=='mix') h+='<details><summary style="cursor:pointer;font-weight:800;color:#0f766e">✅ 前、中、后三段都对上的 4D:'+R.tri.length+' 个(最少,最准的拼法)</summary><div style="font-size:12px;color:#64748b">例:前2D 是 12、后2D 是 34 → 1234,中间的 23 也要在中2D 推荐里</div>'+grid(R.tri)+'</details>';
       h+='<details'+(mode==='mix'?' open':'')+'><summary style="cursor:pointer;font-weight:800;color:#0f766e;margin-top:6px">🔗 前2D × 后2D 全部拼起来:'+R.all.length+' 个</summary>'+grid(R.all)+'</details>';
       // 倒回去看:最近 15 期,如果当时照这样拼,下一期头二三有没有在里面
-      var mineHit=0, mineN=0, d3Hit=0, keyHit=0, exp20=0, exp3=0, NB=+(window.__z4N||15), ONLY=!!window.__z4Only;
+      var mineHit=0, mineN=0, d3Hit=0, keyHit=0, exp20=0, exp3=0, NB=+(window.__z4N||15), ONLY=!!window.__z4Only, dxHit=0, dxExp=0, dxN=0;
       window.__z4Body=[];   // 点开才画号码(300 期也不卡)
       var rec=det.slice(-NB).reverse().map(function(x,ix){ var kx=pIdx[x.date]; DAY0=x.date; var r2=build(x.rec.f,x.rec.m||[],x.rec.b,kx>0?okSet(per[kx-1].top3):null), sT={}, sA={}; r2.tri.forEach(function(n){sT[n]=1;}); r2.all.forEach(function(n){sA[n]=1;});
         var k=pIdx[x.date], rc={}; per.slice(Math.max(0,k-30),k).forEach(function(pp){ pp.top3.forEach(function(n){ rc[n]=1; }); });
@@ -22883,6 +22892,8 @@ function zoRootDigitComboBacktest(){
         var gotMine=x.top3.filter(function(n){ return my[n]; }); mineN++; if(gotMine.length) mineHit++;
         var f3={}, b3={}; myArr.forEach(function(o){ f3[o.n.slice(0,3)]=1; b3[o.n.slice(1)]=1; }), got3=[];
         x.top3.forEach(function(n,i){ if(f3[n.slice(0,3)]) got3.push('头二三'.charAt(i)+' 前3 '+n.slice(0,3)); if(b3[n.slice(1)]) got3.push('头二三'.charAt(i)+' 后3 '+n.slice(1)); }); if(got3.length) d3Hit++;
+        if(mk==='9龙'){ var dg=dragon3D(mode==='mix'?r2.all:r2.tri), df={}, db={}; dg.f.forEach(function(t){ df[t]=1; }); dg.b.forEach(function(t){ db[t]=1; }); dxN++;
+          if(x.top3.some(function(n){ return df[n.slice(0,3)]||db[n.slice(1)]; })) dxHit++; dxExp+=1-Math.pow(1-dg.f.length/1000,3)*Math.pow(1-dg.b.length/1000,3); }
         // 随便买同样多个号码 / 同样多个 3D,平均会中的机会
         exp20+=1-Math.pow(1-myArr.length/10000,3); exp3+=1-Math.pow(1-Object.keys(f3).length/1000,3)*Math.pow(1-Object.keys(b3).length/1000,3);
         var key=mode==='mix'?sA:sT, sz=mode==='mix'?r2.all.length:r2.tri.length;
@@ -22901,7 +22912,8 @@ function zoRootDigitComboBacktest(){
       var sum='<div style="background:#fff;border:1px solid #99f6e4;border-radius:8px;padding:8px;font-size:13px;line-height:1.8"><b>这 '+mineN+' 期合计</b>(每期只用那一期以前的资料):<br>'
         +'⭐ 推荐 20 个:中了 <b>'+mineHit+'</b> 期 <span style="color:#64748b">(随便买 20 个约 '+exp20.toFixed(1)+' 期)</span><br>'
         +'🎯 推荐的 3D(前/后):中了 <b>'+d3Hit+'</b> 期 <span style="color:#64748b">(随便买同样多个 3D 约 '+exp3.toFixed(1)+' 期)</span><br>'
-        +'✅ '+(mode==='mix'?'前后拼起来':'三段都对上')+'的号码:中了 <b>'+keyHit+'</b> 期</div>';
+        +'✅ '+(mode==='mix'?'前后拼起来':'三段都对上')+'的号码:中了 <b>'+keyHit+'</b> 期'
+        +(mk==='9龙'?'<br>🐉 9龙 3D 加强:中了 <b>'+dxHit+'</b> 期 <span style="color:#64748b">(随便买同样多个 3D 约 '+dxExp.toFixed(1)+' 期)</span>':'')+'</div>';
       h+='<details'+(window.__z4Open?' open':'')+'><summary style="cursor:pointer;font-weight:800;color:#0f766e;margin-top:6px">📜 最近 '+NB+' 期:当时照这样拼,开出来的有没有在里面</summary>'+opt+sum+'<div style="font-size:12px;color:#64748b;margin:3px 0">点任何一期,可以看当时推测的号码。深绿 = '+(mode==='mix'?'前后拼起来':'三段都对上')+'的号码里有它;浅绿 = 只在「全部拼起来」里;橙色 = 当时的「推荐 20 个」中了</div>'+(rec||'<div style="color:#94a3b8;font-size:13px">这几期都没中</div>')+'</details>';
       h+='</div>';
     })();
