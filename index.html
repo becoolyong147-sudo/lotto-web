@@ -22852,7 +22852,7 @@ function zoRootDigitComboBacktest(){
       function grid(L,id){ if(!L.length) return '<div style="color:#94a3b8;font-size:12px">(没有)</div>'; var out='';
         for(var g=0;g<L.length;g+=70){ var part=L.slice(g,g+70), j=JSON.stringify(part).replace(/"/g,'&quot;');
           var cp=function(lbl,how){ return '<button class="btn" style="padding:2px 8px;font-size:11px;margin:2px 4px 2px 0" onclick="var a='+j+';navigator.clipboard&&navigator.clipboard.writeText('+how+').then(()=>{this.textContent=\'✅ 已复制\'})">'+lbl+'</button>'; };
-          out+='<div style="margin-top:6px">'+(L.length>70?'<b>第 '+(g/70+1)+' 组</b>('+part.length+' 个) ':'')+cp('📋 一行一个',"a.join(String.fromCharCode(10))")+cp('📋 逗号',"a.join(',')")+cp('📋 加**',"a.map(x=>x+'**').join(String.fromCharCode(10))")+'</div>'
+          out+='<div style="margin-top:6px">'+(L.length>70?'<b>第 '+(g/70+1)+' 组</b>('+part.length+' 个) ':'')+cp('📋 一行一个',"a.join(String.fromCharCode(10))")+cp('📋 逗号',"a.join(',')")+cp('📋 加**',"a.map(x=>x+'**').join(String.fromCharCode(10))")+(id==='f'?cp('📋 加X',"a.map(x=>x+'X').join(String.fromCharCode(10))"):id==='b'?cp('📋 加X',"a.map(x=>'X'+x).join(String.fromCharCode(10))"):'')+'</div>'
             +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:3px">'+part.map(function(n){ return '<span style="font-family:monospace;font-size:14px;text-align:center;background:#f1f5f9;border-radius:4px;padding:2px 0">'+n+'</span>'; }).join('')+'</div>'; }
         return out; }
       h+='<div style="margin-top:8px;border:2px solid #0f766e;background:#f0fdfa;border-radius:8px;padding:8px 10px">';
@@ -22872,13 +22872,13 @@ function zoRootDigitComboBacktest(){
         +(function(){ var u=function(L){ var o={}; L.forEach(function(v){ o[v]=1; }); return Object.keys(o).sort(); }, F3=u(MINE.map(function(x){ return x.n.slice(0,3); })), B3=u(MINE.map(function(x){ return x.n.slice(1); }));
             return '<div style="margin-top:8px;font-weight:800;color:#b45309;font-size:13px">🎯 推荐的 3D(从上面 20 个拆出来)</div>'
               +'<div style="font-size:12px;color:#64748b">前3D = 头三位(例 1950 → 195x);后3D = 后三位(例 1950 → x950)</div>'
-              +'<div style="font-weight:700;font-size:12px;margin-top:4px">前3D '+F3.length+' 个</div>'+grid(F3)
-              +'<div style="font-weight:700;font-size:12px;margin-top:4px">后3D '+B3.length+' 个</div>'+grid(B3); })()
+              +'<div style="font-weight:700;font-size:12px;margin-top:4px">前3D '+F3.length+' 个</div>'+grid(F3,'f')
+              +'<div style="font-weight:700;font-size:12px;margin-top:4px">后3D '+B3.length+' 个</div>'+grid(B3,'b'); })()
         +'<div style="font-size:13px;margin-top:6px;line-height:1.7">'+MINE.map(function(x){ return '<b style="font-family:monospace">'+x.n+'</b> <span style="color:#64748b">'+(x.why.join('、')||'没有特别条件,按号码顺序补上')+'</span>'; }).join('<br>')+'</div></div>';
       if(mk==='9龙'){ var DG=dragon3D(mode==='mix'?R.all:R.tri);
         h+='<div style="margin:6px 0;padding:8px;background:#faf5ff;border:2px solid #7c3aed;border-radius:8px"><div style="font-weight:800;color:#6d28d9;font-size:14px">🐉 9龙 3D 加强</div>'
           +'<div style="font-size:12px;color:#64748b;line-height:1.6">9龙 的 3D 常年偏爱:<b>有 4、三个数字都不同、没有 1</b>(以前和最近两段时间都多开约 2 成)。从上面拼出来的号码拆出 3D,只留这种,前后各最多 30 个(越多号码有它排越前)。</div>'
-          +'<div style="font-weight:700;font-size:12px;margin-top:4px">前3D '+DG.f.length+' 个</div>'+grid(DG.f)+'<div style="font-weight:700;font-size:12px;margin-top:4px">后3D '+DG.b.length+' 个</div>'+grid(DG.b)
+          +'<div style="font-weight:700;font-size:12px;margin-top:4px">前3D '+DG.f.length+' 个</div>'+grid(DG.f,'f')+'<div style="font-weight:700;font-size:12px;margin-top:4px">后3D '+DG.b.length+' 个</div>'+grid(DG.b,'b')
           +'<div id="d3x-bt" style="font-size:13px;margin-top:6px"></div></div>'; }
       if(mode!=='mix') h+='<details><summary style="cursor:pointer;font-weight:800;color:#0f766e">✅ 前、中、后三段都对上的 4D:'+R.tri.length+' 个(最少,最准的拼法)</summary><div style="font-size:12px;color:#64748b">例:前2D 是 12、后2D 是 34 → 1234,中间的 23 也要在中2D 推荐里</div>'+grid(R.tri)+'</details>';
       h+='<details'+(mode==='mix'?' open':'')+'><summary style="cursor:pointer;font-weight:800;color:#0f766e;margin-top:6px">🔗 前2D × 后2D 全部拼起来:'+R.all.length+' 个</summary>'+grid(R.all)+'</details>';
