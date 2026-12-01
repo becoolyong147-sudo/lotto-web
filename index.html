@@ -8940,9 +8940,6 @@ function zoSpHistoryShow(){
   // ⭐ 我的推荐(主打版):用这期特别奖算出的 前/中/后2D 目标拼 4D,再挑 20 个;每期只用那一期以前的资料
   var _mIdx={}; merged.forEach(function(d,i){ _mIdx[d.date]=i; });
   var _DRG=(mk==='豪龙'||mk==='9龙');
-  // ⑤ 稳定条件(2016-23 找到、2024 起验证仍多开):豪龙「有4+前3D15-18+4D17-20」,9龙「有4+24打+后3D11-14」
-  var _ST4={'豪龙':function(n){ var f=(+n[0])+(+n[1])+(+n[2]), a=f+(+n[3]); return n.indexOf('4')>=0&&f>=15&&f<=18&&a>=17&&a<=20; },
-            '9龙':function(n){ var b=(+n[1])+(+n[2])+(+n[3]); return n.indexOf('4')>=0&&new Set(n).size===4&&b>=11&&b<=14; }}[mk];
   var _D3R={'9龙':{f:function(t){ return t.indexOf('4')>=0&&new Set(t).size===3&&t.indexOf('1')<0; }, b:function(t){ return t.indexOf('4')>=0&&new Set(t).size===3&&t.indexOf('1')<0; }},
             '豪龙':{f:function(t){ return t.indexOf('7')>=0&&new Set(t).size===3&&t.indexOf('0')<0; }, b:function(t){ return t.indexOf('0')>=0&&new Set(t).size===3&&t.indexOf('1')<0; }}}[mk];
   function zdPick(r){
@@ -8952,12 +8949,11 @@ function zoSpHistoryShow(){
     var k=_mIdx[r.src], rc={}; merged.slice(Math.max(0,k-29),k+1).forEach(function(d){ [0,1,2].forEach(function(pi){ var v=d.nums&&d.nums[pi]; if(v!=null&&v!=='') rc[pad(v)]=1; }); });
     var mine=pool.filter(function(n){ return !rc[n]; }).map(function(n){ var sc=0, why=[];
         if(f1[n[0]]){ sc+=2; why.push('千位 '+n[0]+' 在前1D目标'); } if(b1[n[3]]){ sc+=2; why.push('个位 '+n[3]+' 在后1D目标'); }
-        if(_DRG){ if(new Set(n).size===4){ sc+=2; why.push('24打'); } if(n.indexOf('4')>=0){ sc+=1; why.push('有4'); } if(n.indexOf('7')>=0){ sc+=1; why.push('有7'); }
-          if(window.__zdBoost!==0&&_ST4&&_ST4(n)){ sc+=3; why.push('⑤稳定条件'); } }
+        if(_DRG){ if(new Set(n).size===4){ sc+=2; why.push('24打'); } if(n.indexOf('4')>=0){ sc+=1; why.push('有4'); } if(n.indexOf('7')>=0){ sc+=1; why.push('有7'); } }
         return {n:n,sc:sc,why:why}; }).sort(function(a,b){ return b.sc-a.sc||a.n.localeCompare(b.n); }).slice(0,20);
     var u=function(L){ var o={}; L.forEach(function(v){ o[v]=1; }); return Object.keys(o).sort(); };
     var f3=u(mine.map(function(o){ return o.n.slice(0,3); })), b3=u(mine.map(function(o){ return o.n.slice(1); }));
-    var dx=null; if(_D3R){ var cf={}, cb={}; (window.__zdBoost!==0?all:pool).forEach(function(n){ var a=n.slice(0,3), b=n.slice(1); if(_D3R.f(a)) cf[a]=(cf[a]||0)+1; if(_D3R.b(b)) cb[b]=(cb[b]||0)+1; });
+    var dx=null; if(_D3R){ var cf={}, cb={}; pool.forEach(function(n){ var a=n.slice(0,3), b=n.slice(1); if(_D3R.f(a)) cf[a]=(cf[a]||0)+1; if(_D3R.b(b)) cb[b]=(cb[b]||0)+1; });
       var top=function(o){ return Object.keys(o).sort(function(p2,q){ return o[q]-o[p2]||p2.localeCompare(q); }).slice(0,30); }; dx={f:top(cf), b:top(cb)}; }
     return {mine:mine, f3:f3, b3:b3, dx:dx, tri:tri.length, all:all.length, usedTri:pool===tri};
   }
