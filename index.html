@@ -8937,6 +8937,57 @@ function zoSpHistoryShow(){
   var _effVerdict = (!_hR||!_hRx)?'样本不足':(Math.abs(_effRx-_effR)/_effR<0.1?'🟢 效率几乎一样 —— 排十位没带来真优势(符合随机)':(_effRx<_effR?'🟡 排十位效率略高(每号更省)—— 但很可能是巧合,别当真本事':'🔴 排十位效率反而差'));
   h+='<div style="font-size:11px;color:#7c3aed;background:#faf5ff;border:1px dashed #ddd6fe;border-radius:6px;padding:6px 8px;margin-top:4px"><b>🧪 排除法·第1步(十位)· 公平裁判</b><br>规则:把「十位=源期特别奖号码十位」的补前3D候选剔除。累计候选 原 <b>'+CTN.rf3+'</b> → 排后 <b>'+CTN.rf3x+'</b>'+(CTN.rf3?'（省'+Math.round((CTN.rf3-CTN.rf3x)/CTN.rf3*100)+'%）':'')+'。<br><b>⚖️ 效率(平均几个号换1次命中,越小越省):</b> 原补链前3D <b>'+(_effR?_effR.toFixed(1):'—')+'</b> 号/命中 · 排十位 <b>'+(_effRx?_effRx.toFixed(1):'—')+'</b> 号/命中<br><b style="color:#5b21b6">'+_effVerdict+'</b></div>';
   h+='</div>';
+  // ⭐ 我的推荐(主打版):用这期特别奖算出的 前/中/后2D 目标拼 4D,再挑 20 个;每期只用那一期以前的资料
+  var _mIdx={}; merged.forEach(function(d,i){ _mIdx[d.date]=i; });
+  var _DRG=(mk==='豪龙'||mk==='9龙');
+  var _D3R={'9龙':{f:function(t){ return t.indexOf('4')>=0&&new Set(t).size===3&&t.indexOf('1')<0; }, b:function(t){ return t.indexOf('4')>=0&&new Set(t).size===3&&t.indexOf('1')<0; }},
+            '豪龙':{f:function(t){ return t.indexOf('7')>=0&&new Set(t).size===3&&t.indexOf('0')<0; }, b:function(t){ return t.indexOf('0')>=0&&new Set(t).size===3&&t.indexOf('1')<0; }}}[mk];
+  function zdPick(r){
+    var F=r.f2.tg, M={}, B=r.b2.tg, f1={}, b1={}; r.m2.tg.forEach(function(v){ M[v]=1; }); r.f1.set.forEach(function(v){ f1[v]=1; }); r.b1.set.forEach(function(v){ b1[v]=1; });
+    var tri=[], all=[]; F.forEach(function(x){ B.forEach(function(y){ var n=x+y; all.push(n); if(M[n.slice(1,3)]) tri.push(n); }); });
+    var pool=tri.length>=20?tri:all;
+    var k=_mIdx[r.src], rc={}; merged.slice(Math.max(0,k-29),k+1).forEach(function(d){ [0,1,2].forEach(function(pi){ var v=d.nums&&d.nums[pi]; if(v!=null&&v!=='') rc[pad(v)]=1; }); });
+    var mine=pool.filter(function(n){ return !rc[n]; }).map(function(n){ var sc=0, why=[];
+        if(f1[n[0]]){ sc+=2; why.push('千位 '+n[0]+' 在前1D目标'); } if(b1[n[3]]){ sc+=2; why.push('个位 '+n[3]+' 在后1D目标'); }
+        if(_DRG){ if(new Set(n).size===4){ sc+=2; why.push('24打'); } if(n.indexOf('4')>=0){ sc+=1; why.push('有4'); } if(n.indexOf('7')>=0){ sc+=1; why.push('有7'); } }
+        return {n:n,sc:sc,why:why}; }).sort(function(a,b){ return b.sc-a.sc||a.n.localeCompare(b.n); }).slice(0,20);
+    var u=function(L){ var o={}; L.forEach(function(v){ o[v]=1; }); return Object.keys(o).sort(); };
+    var f3=u(mine.map(function(o){ return o.n.slice(0,3); })), b3=u(mine.map(function(o){ return o.n.slice(1); }));
+    var dx=null; if(_D3R){ var cf={}, cb={}; pool.forEach(function(n){ var a=n.slice(0,3), b=n.slice(1); if(_D3R.f(a)) cf[a]=(cf[a]||0)+1; if(_D3R.b(b)) cb[b]=(cb[b]||0)+1; });
+      var top=function(o){ return Object.keys(o).sort(function(p2,q){ return o[q]-o[p2]||p2.localeCompare(q); }).slice(0,30); }; dx={f:top(cf), b:top(cb)}; }
+    return {mine:mine, f3:f3, b3:b3, dx:dx, tri:tri.length, all:all.length, usedTri:pool===tri};
+  }
+  function zdHits(R,nn){ if(!nn) return null; var my={}, f3={}, b3={}, df={}, db={}; R.mine.forEach(function(o){ my[o.n]=1; }); R.f3.forEach(function(t){ f3[t]=1; }); R.b3.forEach(function(t){ b3[t]=1; });
+    if(R.dx){ R.dx.f.forEach(function(t){ df[t]=1; }); R.dx.b.forEach(function(t){ db[t]=1; }); }
+    var P='头二三', h4=[], h3=[], hx=[];
+    nn.forEach(function(n,i){ if(my[n]) h4.push(P[i]+' '+n); if(f3[n.slice(0,3)]) h3.push(P[i]+' 前3 '+n.slice(0,3)); if(b3[n.slice(1)]) h3.push(P[i]+' 后3 '+n.slice(1));
+      if(df[n.slice(0,3)]) hx.push(P[i]+' 前3 '+n.slice(0,3)); if(db[n.slice(1)]) hx.push(P[i]+' 后3 '+n.slice(1)); });
+    return {h4:h4, h3:h3, hx:hx}; }
+  function zdGrid(L,kind){ if(!L.length) return '<div style="color:#94a3b8;font-size:12px">(没有)</div>'; var j=JSON.stringify(L).replace(/"/g,'&quot;');
+    var cp=function(lbl,how){ return '<button class="btn" style="padding:2px 8px;font-size:11px;margin:2px 4px 2px 0" onclick="var a='+j+';navigator.clipboard&&navigator.clipboard.writeText('+how+').then(()=>{this.textContent=\'✅ 已复制\'})">'+lbl+'</button>'; };
+    return '<div>'+cp('📋 一行一个',"a.join(String.fromCharCode(10))")+cp('📋 逗号',"a.join(',')")+cp('📋 加**',"a.map(x=>x+'**').join(String.fromCharCode(10))")
+      +(kind==='f'?cp('📋 加X',"a.map(x=>x+'X').join('、')"):kind==='b'?cp('📋 加X',"a.map(x=>'X'+x).join('、')"):'')+'</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:3px">'+L.map(function(n){ return '<span style="font-family:monospace;font-size:14px;text-align:center;background:#f1f5f9;border-radius:4px;padding:2px 0">'+n+'</span>'; }).join('')+'</div>'; }
+  var ZD={n:0,h4:0,h3:0,hx:0,e4:0,e3:0,ex:0};
+  recs.forEach(function(r){ r.zd=zdPick(r); if(!r.nn) return; var H=zdHits(r.zd,r.nn); r.zdh=H; ZD.n++;
+    if(H.h4.length) ZD.h4++; if(H.h3.length) ZD.h3++; if(H.hx.length) ZD.hx++;
+    ZD.e4+=1-Math.pow(1-r.zd.mine.length/10000,3); ZD.e3+=1-Math.pow(1-r.zd.f3.length/1000,3)*Math.pow(1-r.zd.b3.length/1000,3);
+    if(r.zd.dx) ZD.ex+=1-Math.pow(1-r.zd.dx.f.length/1000,3)*Math.pow(1-r.zd.dx.b.length/1000,3); });
+  (function(){
+    var L=recs[recs.length-1], R=L.zd;
+    h+='<div style="margin:8px 0;padding:10px;background:#fff;border:2px solid #f59e0b;border-radius:10px">';
+    h+='<div style="font-weight:800;color:#b45309;font-size:15px">⭐ 我的推荐 · 用 '+L.src+' 的特别奖算 → '+L.nextDate+'</div>';
+    h+='<div style="font-size:12px;color:#64748b;line-height:1.6">用前2D、中2D、后2D 目标拼成 4D('+(R.usedTri?'三段都对上 '+R.tri+' 个':'三段都对上太少,改用前后拼起来 '+R.all+' 个')+'),再挑 20 个:千位、个位也在 1D 目标里的排前面;最近 30 期开过的不要'+(_DRG?';'+mk+' 偏爱 24打、有4、有7,也加分':'')+'。</div>';
+    h+='<div style="font-weight:700;font-size:13px;margin-top:6px">推荐的 '+R.mine.length+' 个 4D</div>'+zdGrid(R.mine.map(function(o){ return o.n; }));
+    h+='<div style="font-size:12px;line-height:1.6;margin-top:4px;color:#475569">'+R.mine.slice(0,8).map(function(o){ return '<b style="font-family:monospace">'+o.n+'</b> '+(o.why.join('、')||'三段都对上'); }).join('<br>')+(R.mine.length>8?'<br>…':'')+'</div>';
+    h+='<div style="font-weight:700;font-size:13px;margin-top:6px">🎯 拆出来的 3D</div><div style="font-size:12px">前3D '+R.f3.length+' 个</div>'+zdGrid(R.f3,'f')+'<div style="font-size:12px">后3D '+R.b3.length+' 个</div>'+zdGrid(R.b3,'b');
+    if(R.dx) h+='<div style="font-weight:700;font-size:13px;margin-top:6px;color:#6d28d9">🐉 '+mk+' 3D 加强</div><div style="font-size:12px">前3D '+R.dx.f.length+' 个</div>'+zdGrid(R.dx.f,'f')+'<div style="font-size:12px">后3D '+R.dx.b.length+' 个</div>'+zdGrid(R.dx.b,'b');
+    h+='<div style="margin-top:8px;background:#fffbeb;border-radius:8px;padding:8px;font-size:13px;line-height:1.8"><b>倒回去 '+ZD.n+' 期</b>(每期只用那一期以前的资料):<br>'
+      +'⭐ 推荐 20 个:中了 <b>'+ZD.h4+'</b> 期 <span style="color:#64748b">(随便买 20 个约 '+ZD.e4.toFixed(1)+' 期)</span><br>'
+      +'🎯 推荐的 3D:中了 <b>'+ZD.h3+'</b> 期 <span style="color:#64748b">(随便买同样多个 3D 约 '+ZD.e3.toFixed(1)+' 期)</span>'
+      +(_D3R?'<br>🐉 3D 加强:中了 <b>'+ZD.hx+'</b> 期 <span style="color:#64748b">(随便买约 '+ZD.ex.toFixed(1)+' 期)</span>':'')+'<br><span style="color:#64748b;font-size:12px">每一期的中没中,写在下面各期的「⭐推荐」那一行。</span></div>';
+    h+='</div>';
+  })();
   // 🔢 另一套:头二三·连续两期 → 缺席根,看下一期头二三补没补(跟上面特别奖那套不同源)
   (function(){
     function r2(a,b){var s=(+a)+(+b);return s===0?0:(s%9===0?9:s%9);}
@@ -8966,6 +9017,10 @@ function zoSpHistoryShow(){
     h+=row('后2D',r.b2.a2,r.b2.tg.join(' '),hit2(r.b2.tg,2,3,r.nn));
     h+=row('前1D',r.f1.a1+'(最多'+r.f1.most+')',r.f1.set.join(' '),hit1(r.f1.set,0,r.nn));
     h+=row('后1D',r.b1.a1+'(最多'+r.b1.most+')',r.b1.set.join(' '),hit1(r.b1.set,3,r.nn));
+    (function(){ var H=r.zdh, tag=function(L,col){ return L&&L.length?'<b style="background:'+col+';color:#fff;border-radius:3px;padding:0 4px">中 '+L.join('、')+'</b>':'<span style="color:#94a3b8">'+(r.nn?'没中':'待开')+'</span>'; };
+      h+='<div style="font-size:11px;margin-top:4px;padding-top:4px;border-top:1px dashed #fde68a"><span style="display:inline-block;background:#f59e0b;color:#fff;border-radius:4px;padding:0 6px;font-weight:700;margin-right:4px">⭐推荐</span>'
+        +'20个:'+tag(H&&H.h4,'#f59e0b')+' · 3D:'+tag(H&&H.h3,'#7c3aed')+(_D3R?' · 🐉3D加强:'+tag(H&&H.hx,'#6d28d9'):'')
+        +' <details style="display:inline"><summary style="display:inline;cursor:pointer;color:#0369a1">看当时推荐的号码</summary>'+zdGrid(r.zd.mine.map(function(o){ return o.n; }))+'</details></div>'; })();
     // 🔢 缺席数根·纯命中：下一期各号该窗口2D的数根是否落在缺席根里
     function rtCell(nm,a2,wa,wb){ var v=r.nn?rtHit(a2,wa,wb,r.nn):'<span style="color:#94a3b8">待开</span>'; return '<span style="color:#6b7280">'+nm+'['+a2+']</span> <b>'+v+'</b>'; }
     h+='<div style="font-size:11px;margin-top:4px;padding-top:4px;border-top:1px dashed #e2e8f0">'+
