@@ -276,6 +276,7 @@ tr:hover td{background:#fafaf5}
 </script>
 
 <h1>🎯 WIN 4D WITH M3 · 号码数据分析系统 <span style="font-size:13px;font-weight:700;color:#facc15;margin-left:4px">天數咫尺 · 成功就差你踏出第一步</span> <span style="font-size:12px;font-weight:600;color:#94a3b8">v62</span> <a href="javascript:void(0)" onclick="tszcLock()" title="锁上,下次要重新输入密码" style="font-size:12px;color:#94a3b8;text-decoration:none">🔒 锁上</a> <span id="data-count">加载中...</span> <span id="sync-status" style="font-size:12px;font-weight:600;margin-left:8px;color:#94a3b8"></span></h1>
+<div id="tszc-alert" style="display:none"></div>
 
 <!-- V20 Scene-based navigation -->
 <div class="scenes">
@@ -920,6 +921,44 @@ function simFromLatest(){ var mk=document.getElementById('sim-mk').value; if(mk=
   document.querySelectorAll('.sim-rt').forEach(function(c){ c.checked=!!rs[c.value]; });
   document.getElementById('sim-note').textContent='已照 '+mk+' 最新一期 '+String(L.date).slice(0,10)+'('+L.nums.slice(0,3).join(' / ')+')的数根勾好';
 }
+// 🔔 特别提醒:8 家最新一期如果出现罕见的样子,顶上提醒;按一下就用「找类似的期」翻历史
+var ALERT_GROUPS={'369':'3 6 9','147':'1 4 7','258':'2 5 8'};
+var ALERT_RULES=[ {segs:['f2','m2','b2'], name:'前2D、中2D、后2D'}, {segs:['f2','b2'], name:'前2D、后2D'}, {segs:['f3','b3'], name:'前3D、后3D'} ];
+function alertCheck(){
+  var box=document.getElementById('tszc-alert'); if(!box) return;
+  var MK=['万能','跑马','多多','新加坡','豪龙','9龙','沙巴','砂拉越'], SG={}; SIM_SEG.forEach(function(g){ SG[g[0]]=g; });
+  var items=[];
+  MK.forEach(function(mk){
+    var L=(typeof payAllDraws==='function'?payAllDraws(mk):(DB[mk]||[])).filter(function(d){ return d&&d.date&&d.nums&&!String(d.date).endsWith('-00'); }).slice().sort(function(a,b){ return String(a.date).localeCompare(String(b.date)); });
+    var d=L[L.length-1]; if(!d) return; var ns=d.nums.slice(0,3).map(function(v){ return String(v==null?'':v).padStart(4,'0'); }); if(ns.some(function(n){ return !/^\d{4}$/.test(n); })) return;
+    var dt=String(d.date).slice(0,10), done=false;
+    ALERT_RULES.forEach(function(rule){ if(done) return;
+      Object.keys(ALERT_GROUPS).forEach(function(gk){ if(done) return;
+        var fit=function(n){ return rule.segs.every(function(k){ var g=SG[k]; return gk.indexOf(String(simRoot(n.slice(g[2],g[3]))))>=0; }); };
+        if(!ns.every(fit)) return;
+        var cnt=0; L.forEach(function(x){ var xs=x.nums.slice(0,3).map(function(v){ return String(v==null?'':v).padStart(4,'0'); }); if(xs.every(function(n){ return /^\d{4}$/.test(n)&&fit(n); })) cnt++; });
+        var pc=0; for(var q=0;q<10000;q++){ if(fit(String(q).padStart(4,'0'))) pc++; } var every=Math.round(1/Math.pow(pc/10000,3));
+        items.push({mk:mk, dt:dt, ns:ns, txt:rule.name+' 的数根全部是 <b>'+ALERT_GROUPS[gk]+'</b>', sub:(cnt<=1?'<b style="color:#dc2626">历史上第一次</b>':'历史上第 '+cnt+' 次')+' · 照机率约每 '+every.toLocaleString()+' 期一次', segs:rule.segs, gk:gk});
+        done=true; }); });
+    // 同一期里两个奖是分身
+    var keys=ns.map(function(n){ return n.split('').sort().join(''); });
+    for(var i=0;i<3;i++) for(var j=i+1;j<3;j++) if(keys[i]===keys[j]) items.push({mk:mk, dt:dt, ns:ns, txt:'同一期里 <b>'+ns[i]+'</b> 和 <b>'+ns[j]+'</b> 是分身(同样四个数字)', sub:'很少见', segs:null});
+  });
+  if(!items.length){ box.style.display='none'; return; }
+  window.__alertItems=items;
+  box.style.cssText='display:block;background:#fef3c7;border-bottom:2px solid #f59e0b;padding:8px 14px;font-size:14px;line-height:1.7';
+  box.innerHTML='<b>🔔 特别提醒</b> <span style="color:#92400e;font-size:12px">(最新一期出现罕见的样子)</span>'+items.map(function(it,k){
+    return '<div>● <b>'+it.mk+'</b> '+it.dt.slice(5)+' <span style="font-family:monospace">'+it.ns.join(' / ')+'</span>:'+it.txt+' <span style="color:#92400e;font-size:12px">('+it.sub+')</span>'
+      +(it.segs?' <a href="javascript:void(0)" onclick="alertOpen('+k+')" style="font-size:13px">🔎 看历史上类似的期</a>':'')+'</div>'; }).join('')
+    +'<a href="javascript:void(0)" onclick="document.getElementById(\'tszc-alert\').style.display=\'none\'" style="font-size:12px;color:#92400e">收起 ✕</a>';
+}
+function alertOpen(k){ var it=(window.__alertItems||[])[k]; if(!it) return;
+  var t=document.querySelector('[data-tab="numlookup"]'); if(t) t.click();
+  document.getElementById('sim-mk').value=it.mk;
+  document.querySelectorAll('.sim-seg').forEach(function(c){ c.checked=it.segs.indexOf(c.value)>=0; });
+  simPreset(it.gk); simRun(); document.getElementById('sim-out').scrollIntoView({behavior:'smooth',block:'start'}); }
+// 打开后、以及每次有新成绩进来时都检查一次
+(function(){ var last=''; setInterval(function(){ try{ var sig=['万能','豪龙','9龙'].map(function(m){ var a=(typeof payAllDraws==='function'?payAllDraws(m):[]); return a.length; }).join(','); if(sig!==last){ last=sig; alertCheck(); } }catch(e){} }, 5000); })();
 function simRun(){
   var out=document.getElementById('sim-out'), mkSel=document.getElementById('sim-mk').value;
   var MK=mkSel==='*'?['万能','跑马','多多','新加坡','豪龙','9龙','沙巴','砂拉越']:[mkSel];
