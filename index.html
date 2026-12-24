@@ -1248,6 +1248,10 @@ function simRun(){
     </div>
   </div>
 
+  <!-- 数根:全部符合 / 只要一段符合 -->
+  <label style="display:flex;align-items:center;gap:6px;margin-top:8px;background:#fef3c7;border:1px solid #fcd34d;border-radius:7px;padding:8px 10px;font-size:13px;font-weight:700;color:#92400e;cursor:pointer">
+    <input type="checkbox" id="flt-root-any"> 下面勾的几段数根(前2D/中2D/后2D/4D/前3D/后3D)<u>只要一段符合</u>就列出 <span style="font-weight:400;font-size:11px;color:#a16207">(不勾 = 每一段都要符合;勾了名单会大很多)</span>
+  </label>
   <!-- Row 5: 数根多选 -->
   <div style="margin-top:8px;background:#f5f3ff;border-radius:7px;padding:10px;border:1px solid #ddd6fe">
     <div style="font-size:11px;font-weight:700;color:#5b21b6;margin-bottom:8px">🔵 前2D数根（可多选）</div>
@@ -5263,13 +5267,14 @@ function _fltReadConds(){
 // 只用「数字属性」条件判断一个号（生成撞号用，忽略年月/奖位/冷热等历史维度）
 function _fltNumMatchesGen(C, num){
   const a=ana(num);
-  if(C.front2Roots.length&&!C.front2Roots.includes(a.root2d[0]))return false;
-  if(C.mid2Roots.length&&!C.mid2Roots.includes(a.root2d[1]))return false;
-  if(C.back2Roots.length&&!C.back2Roots.includes(a.root2d[2]))return false;
-  if(C.root4Ds.length&&!C.root4Ds.includes(a.root4d))return false;
+  if(!fltRootAny()&&C.front2Roots.length&&!C.front2Roots.includes(a.root2d[0]))return false;
+  if(!fltRootAny()&&C.mid2Roots.length&&!C.mid2Roots.includes(a.root2d[1]))return false;
+  if(!fltRootAny()&&C.back2Roots.length&&!C.back2Roots.includes(a.root2d[2]))return false;
+  if(!fltRootAny()&&C.root4Ds.length&&!C.root4Ds.includes(a.root4d))return false;
+  if(fltRootAny()&&!fltRootAnyPass(a))return false;
   if(C.permTypes.length&&!C.permTypes.includes(getPermType(num)))return false;
-  if(C.front3Roots.length&&!C.front3Roots.includes(a.root3d[0]))return false;
-  if(C.back3Roots.length&&!C.back3Roots.includes(a.root3d[1]))return false;
+  if(!fltRootAny()&&C.front3Roots.length&&!C.front3Roots.includes(a.root3d[0]))return false;
+  if(!fltRootAny()&&C.back3Roots.length&&!C.back3Roots.includes(a.root3d[1]))return false;
   if(C.pts4Picks.length){if(!C.pts4Picks.includes(a.pts4d))return false;}
   else if(!inRange(a.pts4d,C.pts4Range))return false;
   if(!inRange(a.pts3d[0],C.pts3fRange))return false;
@@ -5345,6 +5350,7 @@ function runAdvancedFilter(){
   const mid2Roots=getSelectedRoots('m2r');     // V27 中2D 数根
   const back2Roots=getSelectedRoots('b2r');    // V27 后2D 数根
   const root4Ds=getSelectedRoots('r4d');       // V27 4D 数根
+  const _rAny=fltRootAny();
   const permTypes=getSelectedRoots('perm');    // V48 号码打数
   const oePicks=getSelectedRoots('oe');         // 单双形态（单的个数 0-4）
   const oe16Set=(typeof fltOe16Selected==='function')?fltOe16Selected():null;   // 单双排列 16 种
@@ -5390,10 +5396,10 @@ function runAdvancedFilter(){
       const front3Pts=a.pts3d[0];
       const back3Pts=a.pts3d[1];
       const front3Root=a.root3d[0];
-      if(front2Roots.length&&!front2Roots.includes(front2Root))return;
-      if(mid2Roots.length&&!mid2Roots.includes(mid2Root))return;       // V27
-      if(back2Roots.length&&!back2Roots.includes(back2Root))return;    // V27
-      if(root4Ds.length&&!root4Ds.includes(a.root4d))return;           // V27
+      if(!_rAny&&front2Roots.length&&!front2Roots.includes(front2Root))return;
+      if(!_rAny&&mid2Roots.length&&!mid2Roots.includes(mid2Root))return;       // V27
+      if(!_rAny&&back2Roots.length&&!back2Roots.includes(back2Root))return;    // V27
+      if(!_rAny&&root4Ds.length&&!root4Ds.includes(a.root4d))return;           // V27
       if(permTypes.length){                                            // V48 号码打数
         const pt=getPermType(num);
         if(!permTypes.includes(pt))return;
@@ -5403,8 +5409,9 @@ function runAdvancedFilter(){
         const _s=pz(num); let _odd=0; for(let _i=0;_i<4;_i++){ if((+_s[_i])%2) _odd++; }
         if(!oePicks.includes(_odd))return;
       }
-      if(front3Roots.length&&!front3Roots.includes(front3Root))return;
-      if(back3Roots.length&&!back3Roots.includes(back3Root))return;
+      if(_rAny&&!fltRootAnyPass(a))return;
+      if(!_rAny&&front3Roots.length&&!front3Roots.includes(front3Root))return;
+      if(!_rAny&&back3Roots.length&&!back3Roots.includes(back3Root))return;
       if(pts4Picks.length){if(!pts4Picks.includes(a.pts4d))return;}
       else if(!inRange(a.pts4d,pts4Range))return;
       if(!inRange(front3Pts,pts3fRange))return;
@@ -5693,17 +5700,25 @@ function runAdvancedFilter(){
 
 // 候选4D是否符合当前筛选的「号码本身」条件（日期/奖项/冷热等"何时开"的条件不参与）
 // 返回 {pass, reason}；reason 为第一个不符合的条件名
+// 数根「只要一段符合」:勾了几段数根(前2D/中2D/后2D/4D/前3D/后3D),只要其中一段对上就算过
+function fltRootAny(){ var e=document.getElementById('flt-root-any'); return !!(e&&e.checked); }
+function fltRootAnyPass(a){
+  var segs=[['f2r',a.root2d[0]],['m2r',a.root2d[1]],['b2r',a.root2d[2]],['r4d',a.root4d],['f3r',a.root3d[0]],['b3r',a.root3d[1]]], used=false;
+  for(var i=0;i<segs.length;i++){ var c=getSelectedRoots(segs[i][0]); if(!c.length) continue; used=true; if(c.includes(segs[i][1])) return true; }
+  return !used;
+}
 function fltNumberIntrinsicCheck(num){
   var s=String(num).padStart(4,'0');
   var a=ana(num);
   var c;
-  c=getSelectedRoots('f2r'); if(c.length&&!c.includes(a.root2d[0])) return {pass:false,reason:'前2D数根不符'};
-  c=getSelectedRoots('m2r'); if(c.length&&!c.includes(a.root2d[1])) return {pass:false,reason:'中2D数根不符'};
-  c=getSelectedRoots('b2r'); if(c.length&&!c.includes(a.root2d[2])) return {pass:false,reason:'后2D数根不符'};
-  c=getSelectedRoots('r4d'); if(c.length&&!c.includes(a.root4d)) return {pass:false,reason:'4D数根不符'};
+  c=getSelectedRoots('f2r'); if(!fltRootAny()&&c.length&&!c.includes(a.root2d[0])) return {pass:false,reason:'前2D数根不符'};
+  c=getSelectedRoots('m2r'); if(!fltRootAny()&&c.length&&!c.includes(a.root2d[1])) return {pass:false,reason:'中2D数根不符'};
+  c=getSelectedRoots('b2r'); if(!fltRootAny()&&c.length&&!c.includes(a.root2d[2])) return {pass:false,reason:'后2D数根不符'};
+  c=getSelectedRoots('r4d'); if(!fltRootAny()&&c.length&&!c.includes(a.root4d)) return {pass:false,reason:'4D数根不符'};
+  if(fltRootAny()&&!fltRootAnyPass(a)) return {pass:false,reason:'数根一段都不符'};
   c=getSelectedRoots('perm'); if(c.length&&!c.includes(getPermType(num))) return {pass:false,reason:'打数不符'};
-  c=getSelectedRoots('f3r'); if(c.length&&!c.includes(a.root3d[0])) return {pass:false,reason:'前3D数根不符'};
-  c=getSelectedRoots('b3r'); if(c.length&&!c.includes(a.root3d[1])) return {pass:false,reason:'后3D数根不符'};
+  c=getSelectedRoots('f3r'); if(!fltRootAny()&&c.length&&!c.includes(a.root3d[0])) return {pass:false,reason:'前3D数根不符'};
+  c=getSelectedRoots('b3r'); if(!fltRootAny()&&c.length&&!c.includes(a.root3d[1])) return {pass:false,reason:'后3D数根不符'};
   var p4=getSelectedRoots('p4s');
   if(p4.length){ if(!p4.includes(a.pts4d)) return {pass:false,reason:'4D点数不符'}; }
   else if(!inRange(a.pts4d,getRangeFromDropdowns('flt-pts4-from','flt-pts4-to'))) return {pass:false,reason:'4D点数不符'};
