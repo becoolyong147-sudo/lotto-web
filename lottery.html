@@ -25457,7 +25457,7 @@ function lhRenderAggregate(periods){
     var isHot = sk.type[idx]==='hot';
     html += '<div class="card" style="'+(bucket.length?'':'opacity:.5')+'">';
     html += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
-    html += '<div style="display:flex;align-items:center;gap:6px"><span class="lh-pair-badge" style="background:'+(bucket.length?'#b45309':'#ccc')+'">'+(idx+1)+'</span><b style="font-size:12px">罗汉'+(idx+1)+'</b>'+(bucket.length?'<span style="font-size:10px">'+(isHot?'🔥'+sk.streak[idx]:'❄️'+sk.streak[idx])+'</span>':'')+'</div>';
+    html += '<div style="display:flex;align-items:center;gap:6px"><span class="lh-pair-badge" style="background:'+(bucket.length?'#b45309':'#ccc')+'">'+(idx+1)+'</span><b style="font-size:12px">罗汉'+(idx+1)+'</b>'+(bucket.length?'<span style="font-size:10px">'+(isHot?'🔥'+sk.streak[idx]:(sk.type[idx]==='unknown'?'❓未知':'❄️'+sk.streak[idx]))+'</span>':'')+'</div>';
     html += '<span style="font-size:10px;color:#888">'+bucket.length+' 次'+(pct?' · '+pct+'%':'')+'</span></div>';
     html += '<div style="font-size:9px;color:#999;margin-bottom:6px">'+LUOHAN[idx].join(' / ')+'</div>';
     if(!bucket.length){
