@@ -50,12 +50,21 @@ jobs:
       - name: Backfill special prizes (下一期主打靠它算; 补不到不报错)
         run: python auto_fetch_results.py --sp-only --retries 2 --retry-wait 60 || true
 
+      # 独立回测实验室(只在有 lab/ 程序的私人仓库跑; 公开仓库没有这些程序 → 自动略过)
+      # 先核对前瞻旧记录, 再锁下一期; 资料有变才重算回测+测试。出错不影响成绩提交。
+      - name: Lab forward check + lock
+        if: hashFiles('lab/lab_auto.py') != ''
+        continue-on-error: true
+        timeout-minutes: 20
+        run: python lab/lab_auto.py
+
 
       - name: Commit & push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add auto_results.json
+          git add lab/*.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes."
           else

@@ -1,0 +1,14 @@
+[
+{
+"at": "2026-12-26T20:32:16+08:00",
+"where": "local",
+"fingerprint": "a265b2862c1b78c6",
+"forward": {
+"changed": 78,
+"locked": 78
+},
+"backtest": "已重算",
+"tests": "(手动执行) 27/27",
+"note": "v2 首次运行"
+}
+]

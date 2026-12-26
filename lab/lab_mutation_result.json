@@ -1,0 +1,109 @@
+{
+ "all_caught": true,
+ "mutations": [
+  {
+   "mutation": "偷看目标期(窗口往后挪一期)",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "B9 无泄漏(当期): 只改目标期自己的号码, 那期候选不变",
+    "B7 纯随机假资料: 平均 z≈0、p<0.05 约 5%(引擎没有偏差)"
+   ]
+  },
+  {
+   "mutation": "窗口遇冲突/缺口不跳过",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "B1 窗口遇到冲突期 → 那 11 期不计分(不跨过去拼窗口)",
+    "B2 期号缺口 → 窗口跨过缺口的期不计分"
+   ]
+  },
+  {
+   "mutation": "头二三冲突照样覆盖",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "A1 来源头二三冲突 → 标冲突、原值不被覆盖",
+    "B1 窗口遇到冲突期 → 那 11 期不计分(不跨过去拼窗口)",
+    "C5 目标期来源冲突 → 等(不当没中); 冲突解决后才核对"
+   ]
+  },
+  {
+   "mutation": "小奖来源冲突照收",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "A4 小奖: 不足10个/坏号码→部分; 两来源不同→冲突; 子集→取完整; 真实重复号码保留"
+   ]
+  },
+  {
+   "mutation": "前导0没补",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "A5 前导0补齐成 4 位字串; 重复抓取同一期 → 只一笔、不算冲突"
+   ]
+  },
+  {
+   "mutation": "随机基准写错",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "B5 随机基准 = 逐个枚举 0000–9999 的实际覆盖率(78 条)",
+    "B6 统计: z / p / Wilson 区间 / BH 修正 / 单奖与整期基准 与手算一致",
+    "B7 纯随机假资料: 平均 z≈0、p<0.05 约 5%(引擎没有偏差)"
+   ]
+  },
+  {
+   "mutation": "核对改用现在的算法",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "C2 开奖后先核对旧记录再锁下一期; 没中的也保存",
+    "C3 核对只照锁定时存下的候选条件(核对时把选号算法换掉也不影响)"
+   ]
+  },
+  {
+   "mutation": "重复锁定",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "C1 锁定写明市场/日期/期号/候选/时间; 延迟开奖时重复执行 → 不重复锁、档案一个字都不变",
+    "C2 开奖后先核对旧记录再锁下一期; 没中的也保存"
+   ]
+  },
+  {
+   "mutation": "期号不对也照核对(跳期)",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "C4 缺资料(期号跳号) → 等补录, 不跳期也不先锁新的; 补录后用正确那一期核对"
+   ]
+  },
+  {
+   "mutation": "目标期冲突当没中",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "C5 目标期来源冲突 → 等(不当没中); 冲突解决后才核对"
+   ]
+  },
+  {
+   "mutation": "补录后不作废",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "C6 旧成绩补录 → 原核对标作废(原结果保留不删); 成绩更正 → 另记更正, 原结果不覆盖"
+   ]
+  },
+  {
+   "mutation": "中断时写了一半",
+   "applied": true,
+   "caught": true,
+   "failed_tests": [
+    "C7 程序中断: 档案保持中断前原样; 重跑正确核对; 同时执行会让开; 中断残留的锁 30 分钟后失效"
+   ]
+  }
+ ]
+}

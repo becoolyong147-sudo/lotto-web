@@ -46,18 +46,18 @@ th{background:#f1f5f9;position:sticky;top:0}td.l,th.l{text-align:left;white-spac
 <div id="qa" style="display:none"><div class="card" id="qabox"></div></div>
 </main>
 <script>
-var RES=null, FW=null, QA=null;
+var RES=null, FW=null, QA=null, LOGA=null, MUT=null;
 function $(i){return document.getElementById(i)}
 function pc(x){return (x*100).toFixed(2)+'%'}
 function tab(t){['bt','fw','qa'].forEach(function(k){$(k).style.display=k===t?'':'none';$('t-'+k).className=k===t?'on':'';});}
 function get(u){return fetch(u+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})}
-Promise.all([get('lab_results.json'),get('lab_forward.json'),get('lab_tests_result.json')]).then(function(a){
-  RES=a[0];FW=a[1];QA=a[2];
+Promise.all([get('lab_results.json'),get('lab_forward.json'),get('lab_tests_result.json'),get('lab_auto_log.json'),get('lab_mutation_result.json')]).then(function(a){
+  RES=a[0];FW=a[1];QA=a[2];LOGA=a[3];MUT=a[4];
   if(!RES){$('banner').textContent='读不到 lab_results.json';return;}
   var m=RES.meta, tot=0; Object.keys(m.draws).forEach(function(k){tot+=m.draws[k].total});
   $('banner').innerHTML='<b>结论:'+m.rules+' 种规则 × 8 个市场,通过全部跨时期验证的有 <span class="'+(m.passed?'good':'bad')+'">'+m.passed+'</span> 条。</b><br>'+
    (m.passed?'':'所有规则都标「<b>未证明预测优势</b>」。历史上偶尔比随机高一点,换一段时间就撑不住,只能当观察参考,不能当可靠预测。<br>')+
-   '<span class="mut">分期:发现 ≤2022 · 验证 2023–2024 · 测试 2025 至今 · 共 '+tot.toLocaleString()+' 期 · 产生于 '+m.generated+'</span>';
+   '<span class="mut">分期:发现 ≤2022 · 验证 2023–2024 · 测试 2025 至今 · 共 '+tot.toLocaleString()+' 期 · 资料到 '+m.data_last+'</span><div class="mut">版本指纹 <b>'+m.fingerprint+'</b> · 算法 '+m.algo+'(手机和电脑这串一样 = 同一版)</div>';
   var mk=$('f-mk'); Object.keys(m.draws).forEach(function(k){var o=document.createElement('option');o.textContent=k;mk.appendChild(o)});
   ['f-mk','f-fam','f-sc','f-lv','f-sort'].forEach(function(i){$(i).onchange=draw});
   draw(); drawFw(); drawQa();
@@ -88,31 +88,40 @@ function showDet(mk,id){
       d.top.map(function(n){return d.hit.indexOf(n)>=0?'<span class="hit">'+n+'</span>':n}).join(' / ')+'</td><td>'+pc(d.cover)+'</td></tr>';
   });
   var hit=x.detail.filter(function(d){return d.hit.length}).length;
-  h+='</table></div><div class="mut">这 30 期有 '+hit+' 期至少中一个;'+x.verdict+'。</div>';
+  h+='</table></div><div class="mut">这 30 期有 '+hit+' 期至少中一个;'+x.verdict+'。窗口或目标期遇到冲突/不完整/期号缺口而<b>不计分</b>的期:'+(Object.keys(x.skipped||{}).map(function(k){return k+' '+x.skipped[k]}).join(',')||'0')+'</div>';
   $('det').style.display='';$('det').innerHTML=h;$('det').scrollIntoView({behavior:'smooth'});
 }
+function fwLabel(e){return e.spec?e.spec.label:(e.cand||'')}
 function drawFw(){
   if(!FW){$('fwbox').innerHTML='还没有前瞻记录';return;}
-  var E=FW.entries, done=E.filter(function(e){return e.status==='checked'}), pend=E.filter(function(e){return e.status==='pending'});
-  var h='<b>🔭 前瞻观察</b> <span class="mut">开奖前锁定、开奖后核对;锁定后内容不改,失败也全部保留 · 更新 '+(FW.updated||'')+'</span>'+
-   '<div style="margin:6px 0">已核对 <b>'+done.length+'</b> 笔 · 等开奖 <b>'+pend.length+'</b> 笔 · 未知 '+E.filter(function(e){return e.status==='unknown'}).length+' 笔</div>';
+  var E=FW.entries, st=function(s){return E.filter(function(e){return e.status===s})};
+  var done=st('checked').filter(function(e){return !e.void}), voided=st('checked').filter(function(e){return e.void});
+  var h='<b>🔭 前瞻观察</b> <span class="mut">开奖前锁定(市场、目标期、候选条件、时间)→ 开奖后照锁定的条件核对;锁定后内容不改,没中也全部保留</span>'+
+   '<div style="margin:6px 0">已核对 <b>'+done.length+'</b> 笔 · 等开奖 <b>'+st('pending').length+'</b> 笔 · 等资料 <b>'+st('waiting').length+'</b> 笔 · 作废(补录) '+voided.length+' 笔 · 漏锁记录 '+(FW.gaps||[]).length+' 笔</div>';
   if(done.length){
-    var by={}; done.forEach(function(e){var k=e.market+'|'+e.name;var b=by[k]=by[k]||{n:0,h:0,p:0,ph:0};b.n++;b.h+=e.any_hit?1:0;b.ph+=e.hit.length;b.p+=e.cover;});
-    h+='<div class="scroll"><table><tr><th class="l">市场 · 规则</th><th>期数</th><th>单奖命中</th><th>单奖随机基准</th><th class="l">结论</th></tr>';
-    Object.keys(by).sort().forEach(function(k){var b=by[k];h+='<tr><td class="l">'+k.replace('|',' · ')+'</td><td>'+b.n+'</td><td>'+pc(b.ph/(b.n*3))+'</td><td>'+pc(b.p/b.n)+'</td><td class="l bad">'+(b.n<300?'样本太少,未证明预测优势':'未证明预测优势')+'</td></tr>'});
+    var by={}; done.forEach(function(e){var k=e.target.market+'|'+e.name;var b=by[k]=by[k]||{n:0,h:0,p:0,ph:0};b.n++;b.h+=e.result.any_hit?1:0;b.ph+=e.result.hit.length;b.p+=e.spec.cover;});
+    h+='<div class="scroll"><table><tr><th class="l">市场 · 规则</th><th>期数</th><th>单奖命中</th><th>随机基准</th><th>整期≥1奖</th><th class="l">结论</th></tr>';
+    Object.keys(by).sort().forEach(function(k){var b=by[k];h+='<tr><td class="l">'+k.replace('|',' · ')+'</td><td>'+b.n+'</td><td>'+pc(b.ph/(b.n*3))+'</td><td>'+pc(b.p/b.n)+'</td><td>'+b.h+'/'+b.n+'</td><td class="l bad">'+(b.n<300?'样本太少,未证明预测优势':'未证明预测优势')+'</td></tr>'});
     h+='</table></div>';
+    h+='<details style="margin-top:8px"><summary>逐笔核对明细(最近 300 笔,包括没中)</summary><div class="scroll"><table><tr><th class="l">市场</th><th class="l">规则</th><th class="l">锁定于</th><th class="l">候选</th><th class="l">开奖</th><th class="l">头 / 二 / 三</th></tr>'+
+     st('checked').slice(-300).reverse().map(function(e){var r=e.result;return '<tr><td class="l">'+e.target.market+'</td><td class="l">'+e.name+'</td><td class="l">'+e.locked_at.slice(0,16).replace('T',' ')+'</td><td class="l">'+fwLabel(e)+'</td><td class="l">'+r.date+' '+(r.draw||'')+'</td><td class="l">'+
+       r.top.map(function(n){return r.hit.indexOf(n)>=0?'<span class="hit">'+n+'</span>':n}).join(' / ')+(e.void?' <span class="bad">作废</span>':'')+(e.revisions?' <span class="mut">(成绩后来更正)</span>':'')+'</td></tr>'}).join('')+'</table></div></details>';
   }
-  h+='<details style="margin-top:8px"><summary>等开奖的锁定('+pend.length+')</summary><div class="scroll"><table><tr><th class="l">市场</th><th class="l">规则</th><th class="l">锁定于</th><th class="l">候选</th></tr>'+
-   pend.slice(0,400).map(function(e){return '<tr><td class="l">'+e.market+'</td><td class="l">'+e.name+'</td><td class="l">'+e.locked_at+'(已知到 '+e.after_date+')</td><td class="l">'+e.cand+'</td></tr>'}).join('')+'</table></div></details>';
+  var open_=st('pending').concat(st('waiting'));
+  h+='<details style="margin-top:8px"><summary>等开奖 / 等资料的锁定('+open_.length+')</summary><div class="scroll"><table><tr><th class="l">市场</th><th class="l">规则</th><th class="l">锁定于</th><th class="l">目标</th><th class="l">候选</th><th class="l">状态</th></tr>'+
+   open_.slice(0,700).map(function(e){var t=e.target;return '<tr><td class="l">'+t.market+'</td><td class="l">'+e.name+'</td><td class="l">'+e.locked_at.slice(0,16).replace('T',' ')+'</td><td class="l">'+t.after_date+' 之后第一期'+(t.expected_seq!=null?'(期号 '+t.expected_seq+')':'')+'</td><td class="l">'+fwLabel(e)+'</td><td class="l">'+(e.status==='waiting'?'⏳ '+(e.note||''):'等开奖')+'</td></tr>'}).join('')+'</table></div></details>';
+  if((FW.gaps||[]).length) h+='<details><summary>漏锁记录('+FW.gaps.length+')</summary><div class="mut">'+FW.gaps.slice(-50).map(function(g){return g.market+' '+g.rule+':'+g.dates.join('、')+' — '+g.why}).join('<br>')+'</div></details>';
   $('fwbox').innerHTML=h;
 }
 function drawQa(){
   var h='<b>✅ 自动测试</b> ';
-  if(QA){ h+='<span class="'+(QA.all_pass?'good':'bad')+'">'+(QA.all_pass?'全部通过':'有失败')+'</span> <span class="mut">'+QA.time+'</span><table>'+
+  if(QA){ h+='<span class="'+(QA.all_pass?'good':'bad')+'">'+(QA.all_pass?'全部通过':'有失败')+'</span> <span class="mut">'+QA.passed+'/'+QA.count+' · 资料指纹 '+QA.fingerprint+'</span><table>'+
     QA.tests.map(function(t){return '<tr><td class="l">'+(t.pass?'✅':'❌')+' '+t.test+'</td><td class="l mut">'+t.info+'</td></tr>'}).join('')+'</table>'; }
-  var m=RES.meta; h+='<br><b>📦 资料</b><table><tr><th class="l">市场</th><th>期数</th><th>23奖完整期</th><th>冲突期</th><th class="l">范围</th></tr>'+
-   Object.keys(m.draws).map(function(k){var d=m.draws[k];return '<tr><td class="l">'+k+'</td><td>'+d.total+'</td><td>'+d.full23+'</td><td>'+d.conflict+'</td><td class="l">'+d.first+' ~ '+d.last+'</td></tr>'}).join('')+'</table>'+
-   '<div class="mut">规则:数根(前中后2D/前后3D/4D,选 147/258/369 一组)·千百十个位冷热(选 3 个数字)·前中后2D 冷热(选 10 个 2D);回看 3/10/30 期,冷热同分时取数值小的。多重比较:同一期别×范围×计法内,624 条一起做 BH 修正。</div>';
+  if(MUT){h+='<br><b>🧬 测试有没有用(故意放错误)</b> <span class="'+(MUT.all_caught?'good':'bad')+'">'+(MUT.all_caught?'全部被抓到':'有漏')+'</span><table>'+MUT.mutations.map(function(x){return '<tr><td class="l">'+(x.caught?'✅':'❌')+' 放入「'+x.mutation+'」</td><td class="l mut">'+(x.failed_tests||[]).map(function(t){return t.slice(0,3)}).join(' ')+'</td></tr>'}).join('')+'</table>';}
+  if(LOGA&&LOGA.length){h+='<br><b>🤖 自动运行记录</b>(有动作才记;cloud=云端,local=电脑)<table>'+LOGA.slice(-30).reverse().map(function(r){var f=r.forward||{};return '<tr><td class="l">'+(r.at||'').slice(0,16).replace('T',' ')+' · '+r.where+'</td><td class="l mut">'+(r.error?'<span class="bad">出错:'+r.error+'</span>':'核对/更新 '+(f.changed||0)+' · 新锁 '+(f.locked||0)+' · 回测:'+r.backtest+' · 测试:'+r.tests)+'</td></tr>'}).join('')+'</table>';}
+  var m=RES.meta; h+='<br><b>📦 资料</b><table><tr><th class="l">市场</th><th>期数</th><th>23奖完整期</th><th>冲突/不完整</th><th>小奖不全/冲突</th><th class="l">范围</th></tr>'+
+   Object.keys(m.draws).map(function(k){var d=m.draws[k];return '<tr><td class="l">'+k+'</td><td>'+d.total+'</td><td>'+d.full23+'</td><td>'+(d.conflict+d.incomplete)+'</td><td>'+(d.sp_partial+d.sp_conflict)+'</td><td class="l">'+d.first+' ~ '+d.last+'</td></tr>'}).join('')+'</table>'+
+   '<div class="mut">规则:数根(前中后2D/前后3D/4D,选 147/258/369 一组)·千百十个位冷热(选 3 个数字)·前中后2D 冷热(选 10 个 2D);回看 3/10/30 期,冷热同分时取数值小的。多重比较:同一期别×范围×计法内,624 条一起做 BH 修正。窗口或目标期遇到来源冲突、资料不全或期号缺口 → 那期不计分(不跨过去拼窗口)。</div>';
   $('qabox').innerHTML=h;
 }
 </script>
