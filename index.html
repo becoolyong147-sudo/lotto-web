@@ -25415,7 +25415,7 @@ function lhRenderAggregate(periods){
     return {zid:zid, cnt:cnt, tot:tot};
   }
   html += '<div class="card" style="background:'+(hasMiss?'#eff6ff':'#f0fdf4')+';border:2px solid '+(hasMiss?'#3b82f6':'#22c55e')+'">';
-  html += '<div style="font-size:13px;font-weight:800;color:'+(hasMiss?'#1e40af':'#166534')+';margin-bottom:'+(hasMiss?'8px':'0')+'">🕳️ 罗汉遗漏（连续没开期数 · 本范围 '+periods.length+' 期）：'+(hasMiss? '<b>'+allMissIds.length+' 个罗汉正在遗漏</b>' : '无 — 18罗汉最新一期全部开过 ✅')+'</div>';
+  html += '<div style="font-size:13px;font-weight:800;color:'+(hasMiss?'#1e40af':'#166534')+';margin-bottom:'+(hasMiss?'8px':'0')+'">🕳️ 罗汉遗漏（连续没开期数 · 本范围 '+periods.length+' 期）：'+(hasMiss? '<b>'+allMissIds.length+' 个罗汉正在遗漏</b>' : (sk.type.indexOf('unknown')>=0 ? '无冷组 — 但有 '+sk.type.filter(function(t){return t==='unknown';}).length+' 个罗汉资料不足,无法确认 ❓' : '无 — 18罗汉最新一期全部开过 ✅'))+'</div>';
   if(hasMiss){
     streakKeys.forEach(function(st){
       var ids = missByStreak[st];
