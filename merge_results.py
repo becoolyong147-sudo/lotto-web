@@ -39,10 +39,13 @@ def merge(a, b):
             continue
         if (o.get("nums") or [])[:3] != (x.get("nums") or [])[:3]:
             by[k] = x                      # 头二三不同: 信较新的
-        elif score(x) >= score(o):
-            by[k] = x
         else:
-            by[k] = o
+            # 头二三一样: 特别奖、安慰奖各自取比较完整的那份(10 个不会被 7 个盖掉)
+            m = dict(x)
+            for f in ("sp", "cs"):
+                if len(o.get(f) or []) > len(x.get(f) or []):
+                    m[f] = o[f]
+            by[k] = m
     draws = sorted(by.values(), key=lambda x: (x.get("date", ""), x.get("market", "")))
     out = dict(newer)
     out["updated_at"] = max(ua, ub)

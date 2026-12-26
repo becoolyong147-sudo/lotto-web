@@ -2985,8 +2985,9 @@ function commitSmartAll(){
       }
       const entry={date:p.date, draw:p.draw||'', nums:[n1,n2,n3]};
       // 特/安：本次解析到的优先；没解析到但旧记录有 → 保留
-      if(psp.length) entry.sp=psp; else if(prevEx&&prevEx.sp&&prevEx.sp.length) entry.sp=prevEx.sp;
-      if(pcs.length) entry.cs=pcs; else if(prevEx&&prevEx.cs&&prevEx.cs.length) entry.cs=prevEx.cs;
+      const sameTop=prevEx&&(prevEx.nums||[]).slice(0,3).map(v=>String(v).padStart(4,'0')).join(',')===[n1,n2,n3].map(v=>String(v).padStart(4,'0')).join(',');
+      if(psp.length&&!(sameTop&&(prevEx.sp||[]).length>psp.length)) entry.sp=psp; else if(sameTop&&prevEx.sp&&prevEx.sp.length) entry.sp=prevEx.sp;
+      if(pcs.length&&!(sameTop&&(prevEx.cs||[]).length>pcs.length)) entry.cs=pcs; else if(sameTop&&prevEx.cs&&prevEx.cs.length) entry.cs=prevEx.cs;
       data[market].push(entry);
       if(!DB[market]) DB[market]=[];
       DB[market]=DB[market].filter(r=>r.date!==p.date);
@@ -3202,7 +3203,14 @@ function commitBackupImport(mode){
       for(const[market,entries]of Object.entries(data.newResults)){
         if(!existing[market]) existing[market]=[];
         entries.forEach(e=>{
+          const old=existing[market].find(r=>r.date===e.date);
           existing[market]=existing[market].filter(r=>r.date!==e.date);
+          const P=v=>(v||[]).slice(0,3).map(x=>String(x).padStart(4,'0')).join(',');
+          if(old&&P(old.nums)===P(e.nums)){   // 头二三一样:特别奖、安慰奖各取比较完整的(10 个不会被 7 个盖掉)
+            e=Object.assign({},e);
+            if((old.sp||[]).length>(e.sp||[]).length) e.sp=old.sp;
+            if((old.cs||[]).length>(e.cs||[]).length) e.cs=old.cs;
+          }
           existing[market].push(e);
         });
         existing[market].sort((a,b)=>b.date.localeCompare(a.date));
@@ -9007,7 +9015,7 @@ function zoSpHistoryShow(){
   merged.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
   var recs=[];
   for(var i=0;i<merged.length;i++){
-    var d=merged[i]; if(!(d.sp&&d.sp.length)) continue;
+    var d=merged[i]; if(!(d.sp&&d.sp.length>=10)) continue;
     var g=d.sp.map(pad).filter(function(s){return /^\d{4}$/.test(s);}); if(g.length<3) continue;
     var next=(i+1<merged.length)?merged[i+1]:null;
     var nn=next?[next.nums&&next.nums[0],next.nums&&next.nums[1],next.nums&&next.nums[2]].filter(function(x){return x!=null&&x!=='';}).map(pad):null;
@@ -10389,7 +10397,7 @@ function zoAll1DReview(){
   var R=[0,1,2,3].map(function(){return {hit:0,rand:0,n:0,setSum:0};});
   var recs=[];
   for(var i=0;i<m.length-1;i++){
-    var d=m[i]; if(!(d.sp&&d.sp.length))continue;
+    var d=m[i]; if(!(d.sp&&d.sp.length>=10))continue;
     var g=d.sp.map(pad).filter(function(s){return /^\d{4}$/.test(s);}); if(g.length<3)continue;
     var next=m[i+1]; var nn=[next.nums&&next.nums[0],next.nums&&next.nums[1],next.nums&&next.nums[2]].filter(function(x){return x!=null&&x!=='';}).map(pad).filter(function(s){return /^\d{4}$/.test(s);});
     if(!nn.length)continue;
@@ -10521,7 +10529,7 @@ function zoRootLinkReview(){
   function s3(s){ return s.split('').sort().join(''); }
   var recs=[], methodHit=0, randHit=0, n=0, sumCand=0;
   for(var i=0;i<m.length-1;i++){
-    var d=m[i]; if(!(d.sp&&d.sp.length))continue;
+    var d=m[i]; if(!(d.sp&&d.sp.length>=10))continue;
     var g=d.sp.map(pad).filter(function(s){return /^\d{4}$/.test(s);}); if(g.length<3)continue;
     var f2=an2(g,0,1),m2=an2(g,1,2),b2=an2(g,2,3);
     var uF2=f2.tg.filter(function(a){return !m2.tg.some(function(b){return a[1]===b[0];});});
@@ -10603,7 +10611,7 @@ function zoRootLink4DReview(){
   function an2(g,wa,wb){ var o=ABS2D.B(g,wa,wb); return {a2:o.a2, tg:o.tg}; }   // 统一算法 B
   var recs=[], A={hit:0,rand:0,cand:0,p:[0,0,0]}, B={hit:0,rand:0,cand:0,p:[0,0,0]}, n=0;
   for(var i=0;i<m.length-1;i++){
-    var d=m[i]; if(!(d.sp&&d.sp.length))continue;
+    var d=m[i]; if(!(d.sp&&d.sp.length>=10))continue;
     var g=d.sp.map(pad).filter(function(s){return /^\d{4}$/.test(s);}); if(g.length<3)continue;
     var f2=an2(g,0,1),m2=an2(g,1,2),b2=an2(g,2,3);
     // A: 前2D × 后2D → 4D
@@ -12148,7 +12156,7 @@ function zoSpMatchCompute(){
     merged.sort(function(a,b){return (a.date||'').localeCompare(b.date||'');});
     var rows=[], latest=null, fallbackLatest=null, stat={f2:[0,0,0,0],m2:[0,0,0,0],b2:[0,0,0,0],f1:[0,0,0,0],b1:[0,0,0,0]};
     for(var i=0;i<merged.length;i++){
-      var d=merged[i]; if(!(d.sp&&d.sp.length)) continue;
+      var d=merged[i]; if(!(d.sp&&d.sp.length>=10)) continue;
       var g=d.sp.map(pad).filter(function(s){return /^\d{4}$/.test(s);}); if(g.length<3) continue;
       var next=(i+1<merged.length)?merged[i+1]:null;
       var nn=next?[next.nums&&next.nums[0],next.nums&&next.nums[1],next.nums&&next.nums[2]].filter(function(x){return x!=null&&x!=='';}).map(pad):null;
@@ -13219,6 +13227,15 @@ async function gistPush(quiet){
   }catch(err){ setGistStatus('❌ 上传失败：'+err.message, 'error'); }
 }
 
+// 同一期、头二三一样:把较完整的特别奖/安慰奖补到本机那份(10 个不会被 7 个盖掉);头二三不一样就不混
+function resEnrich(mine, e){
+  const P=v=>(v||[]).slice(0,3).map(x=>String(x).padStart(4,'0')).join(',');
+  if(!mine||P(mine.nums)!==P(e.nums)) return false;
+  let ch=false;
+  if((e.sp||[]).length>(mine.sp||[]).length){ mine.sp=e.sp; ch=true; }
+  if((e.cs||[]).length>(mine.cs||[]).length){ mine.cs=e.cs; ch=true; }
+  return ch;
+}
 async function gistPull(){
   saveGistSettings();
   const cfg = getGistCfg();
@@ -13246,8 +13263,8 @@ async function gistPull(){
       if(!local[market]) local[market]=[];
       for(const e of entries){
         if(!e.date||!e.nums) continue;
-        const exists = local[market].some(r=>r.date===e.date);
-        if(!exists){ local[market].push(e); added++; }
+        const mine = local[market].find(r=>r.date===e.date);
+        if(!mine){ local[market].push(e); added++; } else if(resEnrich(mine,e)) added++;
       }
       local[market].sort((a,b)=>b.date.localeCompare(a.date));
     }
@@ -13286,7 +13303,7 @@ async function gistAutoPullOnOpen(){
       if(!local[market]) local[market]=[];
       for(const e of entries){
         if(!e.date||!e.nums) continue;
-        if(!local[market].some(r=>r.date===e.date)){ local[market].push(e); added++; }
+        const mine=local[market].find(r=>r.date===e.date); if(!mine){ local[market].push(e); added++; } else if(resEnrich(mine,e)) added++;
       }
       local[market].sort((a,b)=>b.date.localeCompare(a.date));
     }
@@ -25056,17 +25073,25 @@ function lhMatchTriples(triples){
   return hits;
 }
 
+// 资料完整度:这期在所选奖项范围内号码齐全吗(头二三 + 特别奖10 + 安慰奖10)
+function lhPeriodComplete(p){
+  if(p.complete!=null) return p.complete;
+  return !!p.full;
+}
+// 连续冷热:有命中=开过;没命中但资料不完整=未知(不算冷);资料完整且没命中=缺席。遇到未知就中断,不跳过
 function lhStreaks(periods){
   var streak = Array(18).fill(0);
   var type = Array(18).fill('');
   var stopped = Array(18).fill(false);
   // periods[0] = newest
   periods.forEach(function(p,pi){
-    var active = Array(18).fill(false);
+    var active = Array(18).fill(false), comp = lhPeriodComplete(p);
     p.records.forEach(function(r){ lhMatch(r.raw).forEach(function(h){ active[h.index-1]=true; }); });
     for(var i=0;i<18;i++){
-      if(pi===0){ type[i]=active[i]?'hot':'cold'; streak[i]=1; }
-      else if(!stopped[i] && (type[i]==='hot')===active[i]) streak[i]++;
+      if(stopped[i]) continue;
+      var st = active[i] ? 'hot' : (comp ? 'cold' : 'unknown');
+      if(pi===0){ type[i]=st; if(st==='unknown'){ stopped[i]=true; } else streak[i]=1; }
+      else if(st===type[i]) streak[i]++;
       else stopped[i]=true;
     }
   });
@@ -25079,7 +25104,7 @@ function lhPerPeriodActive(periods){
     var active = Array(18).fill(false), big = Array(18).fill('');
     p.records.forEach(function(r){ lhMatch(r.raw).forEach(function(h){ active[h.index-1]=true;
       if(r.prize===0||r.prize===1||r.prize===2){ var t='头二三'.charAt(r.prize), cur=big[h.index-1]; if(!cur||'头二三'.indexOf(t)<'头二三'.indexOf(cur)) big[h.index-1]=t; } }); });
-    return {date:p.date, active:active, big:big};
+    return {date:p.date, active:active, big:big, comp:lhPeriodComplete(p)};
   });
 }
 
@@ -25116,18 +25141,18 @@ function lhRenderTimeline(periods){
     html += '<tr><td class="lh-tl-lbl">罗汉'+(i+1)+'</td>';
     html += '<td class="lh-tl-var">'+LUOHAN[i].join(' ')+'</td>';
     chronological.forEach(function(d){
-      html += d.big[i] ? '<td class="lh-tl-hit" style="background:'+LH_PC['头二三'.indexOf(d.big[i])]+'">'+d.big[i]+'</td>' : (d.active[i] ? '<td class="lh-tl-hit">●</td>' : '<td class="lh-tl-miss">·</td>');
+      html += d.big[i] ? '<td class="lh-tl-hit" style="background:'+LH_PC['头二三'.indexOf(d.big[i])]+'">'+d.big[i]+'</td>' : (d.active[i] ? '<td class="lh-tl-hit">●</td>' : (d.comp ? '<td class="lh-tl-miss">·</td>' : '<td class="lh-tl-miss" title="这期小奖资料不完整,没命中也不能算缺席" style="color:#a16207">?</td>'));
     });
-    var isHot = sk.type[i]==='hot';
-    html += '<td style="text-align:center;font-size:11px">'+(isHot?'🔥':'❄️')+'</td>';
-    html += '<td style="text-align:center;font-weight:700;color:'+(isHot?'#92400e':'#1e40af')+'">'+sk.streak[i]+'</td>';
+    var isHot = sk.type[i]==='hot', isUnk = sk.type[i]==='unknown';
+    html += '<td style="text-align:center;font-size:11px">'+(isUnk?'❓':(isHot?'🔥':'❄️'))+'</td>';
+    html += '<td style="text-align:center;font-weight:700;color:'+(isUnk?'#a16207':(isHot?'#92400e':'#1e40af'))+'">'+(isUnk?'未知':sk.streak[i])+'</td>';
     html += '</tr>';
   }
   html += '</table></div></div>';
 
   var absenceList = [];
   for(var j=0;j<18;j++) absenceList.push({idx:j, isHot:sk.type[j]==='hot', streak:sk.streak[j]});
-  var coldOnes = absenceList.filter(function(a){return !a.isHot;}).sort(function(a,b){return b.streak-a.streak;});
+  var coldOnes = absenceList.filter(function(a){return !a.isHot && sk.type[a.idx]==='cold';}).sort(function(a,b){return b.streak-a.streak;});
   var hotOnes = absenceList.filter(function(a){return a.isHot;}).sort(function(a,b){return b.streak-a.streak;});
 
   html += '<div class="card"><h3>遗漏排行</h3>';
@@ -25494,7 +25519,7 @@ window.doLuohan = function(){
     var warnHtml = data.warn ? '<div class="warn" style="margin-bottom:8px">'+data.warn+'</div>' : '';
     // 按奖项范围过滤每期号码（特/安仅近期有数据）
     var scope = lhPrizeScope();
-    var periods = data.periods.map(function(p){ return {date:p.date, full:p.full, records:(p.records||[]).filter(function(r){ return lhInScope(r,scope); })}; });
+    var periods = data.periods.map(function(p){ return {date:p.date, full:p.full, complete:(!!p.full||!(scope.sp||scope.cs)), records:(p.records||[]).filter(function(r){ return lhInScope(r,scope); })}; });
     if(view==='aggregate') out.innerHTML = warnHtml + lhRenderBig(periods) + lhRenderAggregate(periods);
     else out.innerHTML = warnHtml + lhRenderBig(periods) + lhRenderCompare(periods);
     return;
