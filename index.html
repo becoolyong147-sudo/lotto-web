@@ -2913,7 +2913,7 @@ function _smartRenderResults(groups, out, summary){
     for(const p of draws){
       const isDup=existDates.has(p.date);
       const exRec=(existingData[market]||[]).find(r=>r.date===p.date);
-      const willEnrich=isDup&&exRec&&(((p.sp||[]).length&&!(exRec.sp&&exRec.sp.length))||((p.cs||[]).length&&!(exRec.cs&&exRec.cs.length)));
+      const willEnrich=isDup&&exRec&&(((p.sp||[]).length>(exRec.sp||[]).length)||((p.cs||[]).length>(exRec.cs||[]).length));
       const statusBadge=willEnrich
         ?'<span style="color:#0369a1;font-weight:700;font-size:11px">补特/安</span>'
         :isDup
@@ -2967,8 +2967,8 @@ function commitSmartAll(){
           const ex=data[market].find(r=>r.date===p.date);
           let touched=false;
           if(ex){
-            if(psp.length&&!(ex.sp&&ex.sp.length)){ ex.sp=psp; touched=true; }
-            if(pcs.length&&!(ex.cs&&ex.cs.length)){ ex.cs=pcs; touched=true; }
+            if(psp.length>(ex.sp||[]).length){ ex.sp=psp; touched=true; }
+            if(pcs.length>(ex.cs||[]).length){ ex.cs=pcs; touched=true; }
           }
           if(touched){
             totalEnriched++;
@@ -6216,8 +6216,8 @@ async function autoImportFetchedResults(srcUrl){
         const exNums=(ex.nums||[]).map(n=>String(n).padStart(4,'0'));
         if(exNums.join(',')!==nums.join(',')){ ex.nums=nums; ex.sp=sp; ex.cs=cs; touched=true; }
         else {
-          if(sp.length && !(ex.sp&&ex.sp.length)){ ex.sp=sp; touched=true; }
-          if(cs.length && !(ex.cs&&ex.cs.length)){ ex.cs=cs; touched=true; }
+          if(sp.length>(ex.sp||[]).length){ ex.sp=sp; touched=true; }
+          if(cs.length>(ex.cs||[]).length){ ex.cs=cs; touched=true; }
         }
         if(touched){ enriched++; markets.add(p.market); }
         continue;
@@ -24638,7 +24638,7 @@ function collectMulti(prefix){
     });
     (d.sp||[]).forEach(function(num){ recs.push({raw:String(num).padStart(4,'0'), prize:-1, label:'特别奖'}); });
     (d.cs||[]).forEach(function(num){ recs.push({raw:String(num).padStart(4,'0'), prize:-1, label:'安慰奖'}); });
-    var hasSpCs = (d.sp&&d.sp.length)||(d.cs&&d.cs.length);
+    var hasSpCs = (d.sp||[]).length>=10 && (d.cs||[]).length>=10;   // 特别奖、安慰奖都满 10 个才算完整
     merged.push({date:d.date, records:recs, full:!!hasSpCs});
   });
 
@@ -24649,7 +24649,9 @@ function collectMulti(prefix){
     ['头奖','二奖','三奖'].forEach(function(lbl,i){
       if(d.nums[i]) recs.push({raw:String(d.nums[i]).padStart(4,'0'), prize:i, label:lbl});
     });
-    merged.push({date:d.date, records:recs, full:false});
+    (d.sp||[]).forEach(function(num){ recs.push({raw:String(num).padStart(4,'0'), prize:-1, label:'特别奖'}); });
+    (d.cs||[]).forEach(function(num){ recs.push({raw:String(num).padStart(4,'0'), prize:-1, label:'安慰奖'}); });
+    merged.push({date:d.date, records:recs, full:(d.sp||[]).length>=10&&(d.cs||[]).length>=10});
   });
 
   // Sort newest-first, take n
@@ -25921,11 +25923,11 @@ function gxGetData(){
   } else {
     var n=parseInt(document.getElementById('gx-periods').value)||10;
     var seen={}, merged=[];
-    (newData[market]||[]).forEach(function(d){ if(!seen[d.date]){seen[d.date]=1; merged.push({d:d,full:true});} });
-    (DB[market]||[]).forEach(function(d){ if(!seen[d.date]){seen[d.date]=1; merged.push({d:d,full:false});} });
+    (newData[market]||[]).forEach(function(d){ if(!seen[d.date]){seen[d.date]=1; merged.push({d:d,full:(d.sp||[]).length>=10&&(d.cs||[]).length>=10});} });
+    (DB[market]||[]).forEach(function(d){ if(!seen[d.date]){seen[d.date]=1; merged.push({d:d,full:(d.sp||[]).length>=10&&(d.cs||[]).length>=10});} });
     merged.sort(function(a,b){ return b.d.date.localeCompare(a.d.date); });
     merged=merged.slice(0,n);
-    merged.forEach(function(m){ recs=recs.concat(fromDraw(m.d,m.full)); });
+    merged.forEach(function(m){ recs=recs.concat(fromDraw(m.d,true)); });
     var fullCnt=merged.filter(function(m){return m.full;}).length;
     dateLabel='最近'+merged.length+'期';
     if(fullCnt<merged.length) warn='⚠️ '+(merged.length-fullCnt)+' 期仅头二三奖（无特/安）。';

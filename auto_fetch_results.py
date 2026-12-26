@@ -141,7 +141,7 @@ def fill_huat5(sess, by_key, markets):
                         fixed += 1
                         continue
                     for f in ("sp", "cs"):
-                        if f in x and not old.get(f):
+                        if len(x.get(f) or []) > len(old.get(f) or []):  # 新的比较完整就换
                             old[f] = x[f]; spcs_filled += 1
             time.sleep(1.5)
         except Exception as e:
@@ -184,7 +184,7 @@ def fill_4d2ulive(by_key, days=3):
             else:
                 old = by_key[k]
                 for f in ("sp", "cs"):
-                    if x.get(f) and not old.get(f):
+                    if len(x.get(f) or []) > len(old.get(f) or []):  # 新的比较完整就换
                         old[f] = x[f]; filled += 1
         time.sleep(1.5)
     return added, filled
@@ -199,7 +199,8 @@ def markets_missing_sp(by_key):
     pending = []
     for market, code in MARKETS:
         d = latest_date.get(market)
-        if d and not by_key.get((market, d), {}).get("sp"):
+        r = by_key.get((market, d), {})
+        if d and (len(r.get("sp") or []) < 10 or len(r.get("cs") or []) < 10):  # 特别/安慰奖不满 10 个也要再补
             pending.append((market, code))
     return pending
 
