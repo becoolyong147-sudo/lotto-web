@@ -2081,7 +2081,7 @@ async function bootstrapV51(){
     // Now call existing init() — no changes to its behavior
     try{
       init();
-      const _GH_RAW='https://raw.githubusercontent.com/becoolyong147-sudo/lotto-web/main/auto_results.json?t=';
+      const _GH_RAW='auto_results.json?t=';
       const _localAdded = await autoImportFetchedResults(); // V63: 本地 auto_results.json(只增不覆盖)
       let _ghAdded=0;   // 云端(GitHub)改到后台拉:不再等它(常要 20 秒)才显示新成绩,拉完由 zoGhBackground 自动更新
       const _autoAdded = _localAdded + _ghAdded;
@@ -6297,7 +6297,7 @@ async function zoMergeSmallPrizes(){
 // 🎁 历史小奖合并(下面)
 // 🔄 一键从 GitHub 拉最新成绩（云端 auto_fetch 抓的，绕过本地文件/缓存）
 async function zoPullLatestFromGitHub(btn){
-  const RAW='https://raw.githubusercontent.com/becoolyong147-sudo/lotto-web/main/auto_results.json?t='+Date.now();
+  const RAW='auto_results.json?t='+Date.now();
   const old = btn? btn.textContent : '';
   if(btn){ btn.disabled=true; btn.textContent='⏳ 拉取中…'; }
   try{
