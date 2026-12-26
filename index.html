@@ -1379,7 +1379,7 @@ function simRun(){
   <div style="margin-top:8px;background:#fff7ed;border-radius:7px;padding:10px;border:1px solid #fed7aa">
     <div style="font-size:11px;font-weight:700;color:#7c2d12;margin-bottom:8px">🔱 18罗汉（可多选）— 4位号码任取3位排序后匹配罗汉图案（含调字/重复位）</div>
     <div id="flt-rhn-chips" style="display:flex;gap:6px;flex-wrap:wrap">
-      <script>[['1','147/047/247'],['2','137/157'],['3','148/146'],['4','258/158/358'],['5','248/268'],['6','259/279'],['7','269/369/469'],['8','359/379'],['9','368/360'],['10','123/023/223'],['11','113/133'],['12','124/122'],['13','456/356/556'],['14','446/466'],['15','457/455'],['16','789/689/889'],['17','799/779'],['18','780/788']].forEach(a=>document.write(`<label style="cursor:pointer;display:flex;align-items:center;gap:3px;background:#fed7aa;border:2px solid transparent;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;color:#7c2d12;transition:all .15s" id="rhn-lbl-${a[0]}" title="第${a[0]}罗汉 · ${a[1]}"><input type="checkbox" id="flt-rhn-${a[0]}" value="${a[0]}" onchange="updateChipStyle('rhn','${a[0]}')" style="display:none"><b>${a[0]}</b>·${a[1]}</label>`))</script>
+      <script>[['1','147/047/247'],['2','137/157'],['3','148/146'],['4','258/158/058'],['5','248/268'],['6','259/279'],['7','269/369/469'],['8','359/379'],['9','368/360'],['10','123/023/223'],['11','113/133'],['12','124/122'],['13','456/356/556'],['14','446/466'],['15','457/455'],['16','789/689/889'],['17','799/779'],['18','780/788']].forEach(a=>document.write(`<label style="cursor:pointer;display:flex;align-items:center;gap:3px;background:#fed7aa;border:2px solid transparent;border-radius:5px;padding:4px 9px;font-size:12px;font-weight:700;color:#7c2d12;transition:all .15s" id="rhn-lbl-${a[0]}" title="第${a[0]}罗汉 · ${a[1]}"><input type="checkbox" id="flt-rhn-${a[0]}" value="${a[0]}" onchange="updateChipStyle('rhn','${a[0]}')" style="display:none"><b>${a[0]}</b>·${a[1]}</label>`))</script>
     </div>
     <div style="margin-top:6px">
       <button class="btn" style="padding:4px 10px;font-size:11px" onclick="selectAllRoots('rhn')">全选</button>
@@ -2133,6 +2133,11 @@ function init(){
       return{date:p[0],draw:p[1],nums:[p[2],p[3],p[4]]};
     });
   }
+  // 已核对过的错误资料(浏览器里存的旧库也一起改正)
+  if(DB['万能']) DB['万能']=DB['万能'].filter(r=>r.date!=='2026-05-00');   // 与 05-10 重复
+  [['新加坡','2026-06-21',1,'3146','3416'],['跑马','2026-06-21',2,'5906','9506']].forEach(function(f){
+    (DB[f[0]]||[]).forEach(function(r){ if(r.date===f[1] && r.nums[f[2]]===f[3]) r.nums[f[2]]=f[4]; });
+  });
   // V50: Apply history overrides (edits to historical records)
   try{ delete DB['山打根']; delete COLD_BASE['山打根']; }catch(e){}
   applyHistoryOverrides();
@@ -6249,12 +6254,20 @@ async function zoMergeSmallPrizes(){
     const j = await r.json(); const draws=(j&&j.draws)||[]; if(!draws.length) return 0;
     const nd = (typeof getNewResults==='function')?getNewResults():{};
     const pad = v=>String(v).padStart(4,'0');
-    let filled=0, mismatch=0, missing=0; const idx={};
+    let filled=0, mismatch=0, missing=0, added=0; const idx={}, touched={};
     function put(m,d){ idx[m+'|'+d.date]=d; }
     Object.keys(nd).forEach(m=>(nd[m]||[]).forEach(d=>put(m,d)));
     Object.keys(DB).forEach(m=>(DB[m]||[]).forEach(d=>{ if(!idx[m+'|'+d.date]) put(m,d); }));
     for(const p of draws){
-      const t = idx[p.market+'|'+p.date]; if(!t){ missing++; continue; }
+      const t = idx[p.market+'|'+p.date];
+      if(!t){   // 主库没有这一期 → 用小奖资料补进去(头二三要齐全)
+        const n3=(p.nums||[]).slice(0,3).map(pad);
+        if(DB[p.market] && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && n3.length===3 && n3.every(n=>/^\d{4}$/.test(n))){
+          const rec={date:p.date, draw:p.draw||'', nums:n3, sp:(p.sp||[]).map(pad), cs:(p.cs||[]).map(pad)};
+          DB[p.market].push(rec); put(p.market,rec); touched[p.market]=1; added++;
+        } else missing++;
+        continue;
+      }
       const mine=(t.nums||[]).slice(0,3).map(pad).join(','), theirs=(p.nums||[]).slice(0,3).map(pad).join(',');
       if(mine!==theirs){ mismatch++; continue; }               // 头二三对不上 → 不信任这期的小奖
       const sp=(p.sp||[]).map(pad), cs=(p.cs||[]).map(pad);
@@ -6262,8 +6275,13 @@ async function zoMergeSmallPrizes(){
       if((!t.sp||t.sp.length<sp.length) && sp.length){ t.sp=sp; filled++; }
       if((!t.cs||t.cs.length<cs.length) && cs.length){ t.cs=cs; }
     }
-    window.__smallPrizeInfo={filled:filled, mismatch:mismatch, missing:missing, total:draws.length};
-    console.log('[小奖合并] 补了',filled,'期;头二三对不上跳过',mismatch,';库里没有该期',missing,';文件共',draws.length);
+    if(added){
+      Object.keys(touched).forEach(m=>DB[m].sort((a,b)=>String(b.date).localeCompare(String(a.date))));
+      try{ applyHistoryOverrides(); }catch(e){}
+      try{ zoRebuildColdBaseFixed(); }catch(e){}
+    }
+    window.__smallPrizeInfo={filled:filled, added:added, mismatch:mismatch, missing:missing, total:draws.length};
+    console.log('[小奖合并] 补了',filled,'期;新增漏掉的',added,'期;头二三对不上跳过',mismatch,';库里没有该期',missing,';文件共',draws.length);
     return filled;
   }catch(e){ console.warn('[小奖合并] 失败',e); return 0; }
 }
@@ -16806,7 +16824,7 @@ function zoPrintPDF(){
 // 规则：4位号码数字（含重复）必须包含pattern全部3个数字（multiset子集）才算命中该组
 const ZO_ROHAN = [
   {id:1,  name:'第1罗汉', patterns:['147','247','047']},
-  {id:2,  name:'第2罗汉', patterns:['258','358','058']},
+  {id:2,  name:'第2罗汉', patterns:['258','158','058']},
   {id:3,  name:'第3罗汉', patterns:['369','269','469']},
   {id:4,  name:'第4罗汉', patterns:['157','137']},
   {id:5,  name:'第5罗汉', patterns:['248','268']},
@@ -24987,7 +25005,7 @@ window.nsNextStep = function(){
 
 var LUOHAN = [
   ['147','047','247'],['137','157'],['148','146'],
-  ['258','158','358'],['248','268'],['259','279'],
+  ['258','158','058'],['248','268'],['259','279'],
   ['269','369','469'],['359','379'],['368','360'],
   ['123','023','223'],['113','133'],['124','122'],
   ['456','356','556'],['446','466'],['457','455'],
@@ -25039,13 +25057,15 @@ function lhMatchTriples(triples){
 function lhStreaks(periods){
   var streak = Array(18).fill(0);
   var type = Array(18).fill('');
+  var stopped = Array(18).fill(false);
   // periods[0] = newest
   periods.forEach(function(p,pi){
     var active = Array(18).fill(false);
     p.records.forEach(function(r){ lhMatch(r.raw).forEach(function(h){ active[h.index-1]=true; }); });
     for(var i=0;i<18;i++){
       if(pi===0){ type[i]=active[i]?'hot':'cold'; streak[i]=1; }
-      else if((type[i]==='hot'&&active[i])||(type[i]==='cold'&&!active[i])) streak[i]++;
+      else if(!stopped[i] && (type[i]==='hot')===active[i]) streak[i]++;
+      else stopped[i]=true;
     }
   });
   return {streak:streak, type:type};
@@ -25322,7 +25342,7 @@ window.lhSendRohanToFilter = function(idsCsv){
 };
 
 // LUOHAN(罗汉tab编号) → ZO_ROHAN(生肖图编号) 对照（按图案内容一一对应）
-// 注：罗汉tab第4(258/158/358) ↔ 生肖图第2(258/358/058)，仅 158/058 一处小差异
+// 注：罗汉tab第4 ↔ 生肖图第2，两边都是 158/258/058
 var LH2ZO = {1:1,2:4,3:7,4:2,5:5,6:8,7:3,8:6,9:9,10:10,11:13,12:16,13:11,14:14,15:17,16:12,17:15,18:18};
 window.LH2ZO = LH2ZO;
 
